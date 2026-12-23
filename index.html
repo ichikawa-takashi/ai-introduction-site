@@ -61,9 +61,6 @@
 <!-- ========== ヘッダー ========== -->
 <header class="pointer-events-none fixed left-0 top-0 z-50 flex w-full items-center justify-between px-5 pt-5 text-white mix-blend-difference md:px-8 md:pt-6">
   <a href="#top" class="pointer-events-auto font-display text-2xl font-wide tracking-tight" data-cursor-hover>I.T.</a>
-  <div class="hidden items-center gap-2 font-display text-sm tabular-nums md:flex" style="font-variation-settings:'wdth' 110,'wght' 600">
-    <span class="clock-dot"></span><span id="clock">00:00:00</span>
-  </div>
   <button id="menuBtn" type="button" class="pointer-events-auto flex items-center gap-3 font-display text-sm uppercase" style="font-variation-settings:'wdth' 115,'wght' 700" aria-expanded="false" aria-controls="menu" data-cursor-hover>
     <span id="menuLabel">Menu</span>
     <span class="flex flex-col gap-[5px]"><i class="block h-[2px] w-7 bg-white"></i><i class="block h-[2px] w-7 bg-white"></i></span>
@@ -88,8 +85,10 @@
 <main>
 
   <!-- ========== HERO ========== -->
-  <section id="top" data-section data-theme="cream" class="relative overflow-hidden" style="height:100vh;height:100svh;min-height:620px" data-cursor-label="Click!">
+  <section id="top" data-section data-theme="cream" class="relative overflow-hidden" style="height:100vh;height:100svh;min-height:620px">
     <canvas id="heroGl" class="absolute inset-0 h-full w-full" aria-hidden="true"></canvas>
+    <!-- マウスの軌跡に出るキャラクター（文字の後ろ） -->
+    <div id="heroTrail" class="pointer-events-none absolute inset-0 z-[5] overflow-hidden" aria-hidden="true"></div>
 
     <div class="pointer-events-none relative z-10 flex h-full flex-col px-5 pt-24 md:px-8 md:pt-28">
       <div class="hero-meta flex flex-wrap items-start justify-between gap-6">
@@ -97,15 +96,6 @@
           <h1 class="text-[clamp(1.6rem,3.4vw,3rem)] font-black leading-tight tracking-tight">AI業務改善支援のご案内</h1>
           <p class="pt-3 text-sm text-fgsub md:text-base">市川 喬士　2026.12</p>
         </div>
-        <a href="#profile" class="scroll-badge pointer-events-auto relative hidden h-28 w-28 md:block" data-cursor-hover aria-label="下へスクロール">
-          <svg viewBox="0 0 120 120" class="h-full w-full" aria-hidden="true">
-            <defs><path id="circ" d="M60,60 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0"/></defs>
-            <text font-family="Archivo" font-size="11.5" letter-spacing="3.2" fill="currentColor" style="font-variation-settings:'wdth' 120,'wght' 700">
-              <textPath href="#circ">SCROLL • SCROLL • SCROLL • SCROLL •</textPath>
-            </text>
-          </svg>
-          <span class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-xl text-accent-deep">↓</span>
-        </a>
       </div>
 
       <p class="hero-en mt-auto font-display" aria-label="AI Business Improvement Support">
@@ -113,25 +103,21 @@
         <span class="hero-line text-[clamp(2.3rem,10.6vw,13.5rem)] leading-[.86] tracking-[-.04em] font-wide" data-prox data-hero-line="2">Improvement</span>
         <span class="hero-line text-[clamp(2.3rem,10.6vw,13.5rem)] leading-[.86] tracking-[-.04em] font-wide text-accent-deep" data-prox data-hero-line="3">Support</span>
       </p>
-      <div class="flex items-start justify-between pt-5 text-xs text-fgsub md:text-sm" style="height:7.5rem">
-        <span class="font-display font-wide text-fg">I.T.</span>
-        <span class="hero-hint hidden md:inline">クリックすると、かたちが変わります</span>
+      <div class="flex items-start justify-end pt-5 text-xs text-fgsub md:text-sm" style="height:7.5rem">
       </div>
     </div>
   </section>
 
   <!-- ========== マーキー（交差する2本の帯） ========== -->
-  <div class="relative z-20 -mt-10 h-40 overflow-hidden md:-mt-12 md:h-52" aria-hidden="true">
-    <div class="mq absolute left-[-5%] top-1/2 w-[110%] -translate-y-1/2 rotate-[3deg] bg-accent text-ink-900" data-marquee data-dir="-1">
-      <div class="mq-track flex h-12 items-center text-lg font-bold md:h-16 md:text-2xl"></div>
+  <div class="relative z-20 overflow-hidden border-b border-t border-line pt-5" aria-hidden="true">
+    <div class="mq" data-marquee data-dir="1">
+      <div class="mq-track flex items-center text-[clamp(1.75rem,4.2vw,4rem)] font-black leading-none tracking-tight"></div>
     </div>
-    <div class="mq absolute left-[-5%] top-1/2 w-[110%] -translate-y-1/2 -rotate-[2.5deg] bg-ink-900 text-cream" data-marquee data-dir="1">
-      <div class="mq-track flex h-14 items-center text-xl font-black md:h-20 md:text-4xl"></div>
-    </div>
+    <div class="h-5"></div>
     <template id="mqText">
-      <span class="pl-8">現場の業務を一緒に見直す</span><span class="mq-star pl-8">✳</span>
-      <span class="pl-8">AIが毎日の仕事で使われている状態をつくる</span><span class="mq-star pl-8">✳</span>
-      <span class="pl-8">使えるようになるまで伴走します</span><span class="mq-star pl-8">✳</span>
+      <span class="pl-[1.2em]">現場の業務を一緒に見直す</span>
+      <span class="pl-[1.2em]">AIが毎日の仕事で使われている状態をつくる</span>
+      <span class="pl-[1.2em]">使えるようになるまで伴走します</span>
     </template>
   </div>
 
@@ -139,7 +125,7 @@
   <section id="profile" data-section data-theme="cream" class="relative px-5 pt-28 md:px-8 md:pt-40">
     <div class="grid gap-12 md:grid-cols-12 md:gap-8">
       <div class="md:col-span-5">
-        <div class="profile-photo relative aspect-[4/5] overflow-hidden rounded-[1.25rem] bg-[#55575b]" data-clip data-tilt>
+        <div class="profile-photo relative aspect-[4/5] overflow-hidden bg-[#55575b]" data-clip>
           <img src="assets/img/profile.webp" alt="市川 喬士" class="h-full w-full scale-[1.2] object-cover" data-parallax width="808" height="1077">
         </div>
       </div>
@@ -157,213 +143,149 @@
   </section>
 
   <!-- ========== 数字 ========== -->
-  <section id="numbers" data-section data-theme="ink" class="relative overflow-hidden px-5 pt-36 md:px-8 md:pt-56">
-    <div class="pointer-events-none absolute right-[-12%] top-6 w-[95%] md:right-[-6%] md:top-10 md:w-[48%]" data-duo>
-      <img src="assets/img/duo-thumbs.webp" alt="親指を立てるいっちーと、手を振るかわっち" class="pointer-events-auto w-full" loading="lazy" decoding="async" data-bounce width="1536" height="1024" data-cursor-label="Tap!">
-    </div>
-    <div class="relative pt-[52vw] md:pt-0">
-      <div class="grid border-t border-line md:w-[62%] md:grid-cols-2">
-        <div class="border-b border-line pt-8 md:pb-0">
-          <p class="text-sm text-fgsub">これまでに制作したサイト</p>
-          <p class="whitespace-nowrap pt-3 font-display font-wide text-[clamp(3.6rem,7.4vw,7.6rem)] leading-none tracking-[-.04em]"><span data-count="120">0</span><span class="text-[.32em] font-jp font-black tracking-normal">件以上</span></p>
-          <div class="h-8"></div>
+  <!-- Numbers：区間 400dvh／段階 0・25・50・75%／切り替え 0.7s cubic-bezier(.4,.4,0,1)／円 240px 基準で 1→280/240→320/240→380/240 倍 -->
+  <section id="numbers" data-section data-theme="ink" class="relative" style="height:400vh;height:400dvh">
+    <div class="nm-item sticky top-0 overflow-hidden px-5 pt-24 md:px-8 md:pt-28" style="height:100vh;height:100svh" data-stage="0">
+      <div class="grid h-full items-center gap-8 pb-10 md:grid-cols-12">
+        <ul class="nm-list grid gap-3 md:col-span-5" aria-label="実績">
+          <li class="is-active"><button type="button" data-go="0">これまでに制作したサイト</button></li>
+          <li><button type="button" data-go="1">Webスクールで担当した受講生</button></li>
+          <li><button type="button" data-go="2">求職者の登録・推薦文づくり・求人のピックアップ</button></li>
+          <li><button type="button" data-go="3">Web制作の開発費用</button></li>
+        </ul>
+        <div class="relative grid place-items-center md:col-span-4">
+          <span class="nm-bg" aria-hidden="true"></span>
+          <div class="nm-number font-display" aria-live="polite">
+            <p><span class="nm-val">120</span><span class="nm-unit">件以上</span></p>
+            <p><span class="nm-val">400</span><span class="nm-unit">名以上</span></p>
+            <p><span class="nm-from">40〜50分 →</span><span class="nm-val">約1</span><span class="nm-unit">分</span></p>
+            <p><span class="nm-from">50〜100万円 →</span><span class="nm-val">5〜10</span><span class="nm-unit">万円</span></p>
+          </div>
         </div>
-        <div class="border-b border-line pt-8 md:border-l md:pl-8">
-          <p class="text-sm text-fgsub">Webスクールで担当した受講生</p>
-          <p class="whitespace-nowrap pt-3 font-display font-wide text-[clamp(3.6rem,7.4vw,7.6rem)] leading-none tracking-[-.04em]"><span data-count="400">0</span><span class="text-[.32em] font-jp font-black tracking-normal">名以上</span></p>
-          <div class="h-8"></div>
-        </div>
-      </div>
-      <div class="grid md:grid-cols-2">
-        <div class="border-b border-line pt-8">
-          <p class="text-sm text-fgsub">求職者の登録・推薦文づくり・求人のピックアップ</p>
-          <p class="flex flex-wrap items-baseline gap-x-4 pt-3 font-black leading-none">
-            <span class="text-[clamp(1.6rem,3vw,2.6rem)] text-fgsub line-through decoration-accent decoration-[3px]">40〜50分</span>
-            <span class="text-accent">→</span>
-            <span class="text-[clamp(3rem,7vw,6.5rem)]">約1分</span>
-          </p>
-          <div class="h-8"></div>
-        </div>
-        <div class="border-b border-line pt-8 md:border-l md:pl-8">
-          <p class="text-sm text-fgsub">Web制作の開発費用</p>
-          <p class="flex flex-wrap items-baseline gap-x-4 pt-3 font-black leading-none">
-            <span class="text-[clamp(1.6rem,3vw,2.6rem)] text-fgsub line-through decoration-accent decoration-[3px]">50〜100万円</span>
-            <span class="text-accent">→</span>
-            <span class="text-[clamp(3rem,7vw,6.5rem)]">5〜10万円</span>
-          </p>
-          <div class="h-8"></div>
+        <div class="pointer-events-none md:col-span-3" data-duo>
+          <img src="assets/img/duo-thumbs.webp" alt="親指を立てるいっちーと、手を振るかわっち" class="pointer-events-auto mx-auto w-[70%] md:w-full" loading="lazy" decoding="async" data-bounce width="1536" height="1024" data-cursor-label="Tap!">
         </div>
       </div>
     </div>
   </section>
-
   <!-- ========== ABOUT ========== -->
   <section id="about" data-section data-theme="ink" class="relative px-5 pt-40 md:px-8 md:pt-60">
     <h2 class="sec-title" data-split data-prox>About</h2>
-    <p class="pt-14 text-[clamp(1.9rem,5.4vw,5.8rem)] font-black leading-[1.32] tracking-tight" data-fill>企業様に<em class="text-accent">入り込んで</em>の<br>AI業務改善支援を<br class="md:hidden">させて頂いています。</p>
+    <p class="pt-14 text-[clamp(1.9rem,5.4vw,5.8rem)] font-black leading-[1.32] tracking-tight" data-fill>企業様に入り込んでの<br>AI業務改善支援を<br class="md:hidden">させて頂いています。</p>
     <p class="max-w-[38em] pt-14 leading-[2.2] text-fgsub md:ml-[38%] md:text-lg" data-reveal>研修やツールの導入だけで終わらせず、現場の業務を一緒に見直しながら、AIが毎日の仕事で使われている状態をつくるところまでご一緒します。</p>
   </section>
 
   <!-- ========== DIFFERENCE ========== -->
-  <section id="difference" data-section data-theme="cream" class="relative pt-40 md:pt-60">
-    <div class="px-5 md:px-8">
-      <div class="relative">
-        <h2 class="sec-title" data-split data-prox>Difference</h2>
-        <div class="absolute right-0 top-[-5.5rem] w-[28vw] max-w-[210px] md:right-0 md:top-[-9rem]" data-duo>
-          <img src="assets/img/kawacchi-magnifier.webp" alt="虫眼鏡で落とし穴を探すかわっち" class="w-full" data-bounce width="1312" height="1199" loading="lazy" decoding="async" data-cursor-label="Tap!">
-        </div>
-      </div>
-      <div class="grid gap-6 pt-10 md:grid-cols-12">
-        <p class="text-[clamp(1.6rem,3.2vw,2.8rem)] font-black leading-snug md:col-span-6" data-reveal>研修・コンサル・ツール導入との違い</p>
-        <p class="leading-loose text-fgsub md:col-span-5 md:col-start-8" data-reveal>AIを業務に取り入れる方法はいくつかあります。それぞれに良さがある一方で、こんな落とし穴があります。</p>
+  <!-- 比較表：文字 18px／セル余白 16px 16px 16px 0／上罫線 1px／見出し列の色を薄く -->
+  <section id="difference" data-section data-theme="cream" class="relative px-5 pt-40 md:px-8 md:pt-60">
+    <div class="relative">
+      <h2 class="sec-title" data-split data-prox>Difference</h2>
+      <div class="absolute right-0 top-[-5.5rem] w-[28vw] max-w-[210px] md:right-0 md:top-[-9rem]" data-duo>
+        <img src="assets/img/kawacchi-magnifier.webp" alt="虫眼鏡で落とし穴を探すかわっち" class="w-full" data-bounce width="1312" height="1199" loading="lazy" decoding="async" data-cursor-label="Tap!">
       </div>
     </div>
-
-    <div class="diff-pin pt-16 md:overflow-hidden md:pt-20">
-      <div class="diff-track flex flex-col md:w-max md:flex-row">
-
-        <article class="diff-panel border-t border-line px-5 pt-10 md:border-l md:border-t-0 md:pl-10 md:pt-14">
-          <h3 class="text-[clamp(4.5rem,13vw,12rem)] font-black leading-none tracking-tighter">研修</h3>
-          <div class="grid gap-10 pt-10 md:grid-cols-2 md:gap-12 md:pt-14 md:pr-10">
-            <div>
-              <p class="font-display text-sm font-wide text-fgsub">メリット</p>
-              <ul class="grid gap-3 pt-5 text-lg md:text-xl">
-                <li>○ 社員がまとめて基礎を学べる</li>
-                <li>○ 費用と期間の見通しが立てやすい</li>
-              </ul>
-            </div>
-            <div>
-              <p class="font-display text-sm font-wide text-acc">デメリット</p>
-              <ul class="grid gap-5 pt-5 text-lg font-bold md:text-xl">
-                <li><span class="pitfall relative">決まった内容しかやらない<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 6 C 15 2, 25 9, 40 5 S 70 2, 99 6"/></svg></span></li>
-                <li><span class="pitfall relative">基礎的な内容になりがち<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 5 C 20 9, 35 1, 55 6 S 85 8, 99 4"/></svg></span></li>
-                <li><span class="pitfall relative">やりっぱなしで、その後の実務に影響しない<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 6 C 15 2, 25 9, 40 5 S 70 2, 99 6"/></svg></span></li>
-              </ul>
-            </div>
-          </div>
-        </article>
-
-        <article class="diff-panel border-t border-line px-5 pt-10 md:border-l md:border-t-0 md:pl-10 md:pt-14">
-          <h3 class="text-[clamp(4.5rem,13vw,12rem)] font-black leading-none tracking-tighter">コンサル</h3>
-          <div class="grid gap-10 pt-10 md:grid-cols-2 md:gap-12 md:pt-14 md:pr-10">
-            <div>
-              <p class="font-display text-sm font-wide text-fgsub">メリット</p>
-              <ul class="grid gap-3 pt-5 text-lg md:text-xl">
-                <li>○ 専門家の視点で、課題を整理してもらえる</li>
-                <li>○ 会社全体の方針や計画を立てられる</li>
-              </ul>
-            </div>
-            <div>
-              <p class="font-display text-sm font-wide text-acc">デメリット</p>
-              <ul class="grid gap-5 pt-5 text-lg font-bold md:text-xl">
-                <li><span class="pitfall relative">提案や資料で終わり、<br>現場では動かないことが多い<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 5 C 20 9, 35 1, 55 6 S 85 8, 99 4"/></svg></span></li>
-                <li><span class="pitfall relative">費用が高く、小さな改善は頼みにくい<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 6 C 15 2, 25 9, 40 5 S 70 2, 99 6"/></svg></span></li>
-                <li><span class="pitfall relative">実際に手を動かすのは、結局は自社の社員<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 5 C 20 9, 35 1, 55 6 S 85 8, 99 4"/></svg></span></li>
-              </ul>
-            </div>
-          </div>
-        </article>
-
-        <article class="diff-panel border-t border-line px-5 pt-10 md:border-l md:border-t-0 md:pl-10 md:pt-14">
-          <h3 class="text-[clamp(4.5rem,13vw,12rem)] font-black leading-none tracking-tighter">ツール導入</h3>
-          <div class="grid gap-10 pt-10 md:grid-cols-2 md:gap-12 md:pt-14 md:pr-10">
-            <div>
-              <p class="font-display text-sm font-wide text-fgsub">メリット</p>
-              <ul class="grid gap-3 pt-5 text-lg md:text-xl">
-                <li>○ 導入が簡単で、すぐに使い始められる</li>
-              </ul>
-            </div>
-            <div>
-              <p class="font-display text-sm font-wide text-acc">デメリット</p>
-              <ul class="grid gap-5 pt-5 text-lg font-bold md:text-xl">
-                <li><span class="pitfall relative">ChatGPT や Claude を直接使うより、コスパが悪くなりがち<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 6 C 15 2, 25 9, 40 5 S 70 2, 99 6"/></svg></span></li>
-                <li><span class="pitfall relative">結局、そのツールの<br>使い方を覚えなければならない<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 5 C 20 9, 35 1, 55 6 S 85 8, 99 4"/></svg></span></li>
-                <li><span class="pitfall relative">最終的には、<br>それぞれが自分のAIを使うことになる<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 6 C 15 2, 25 9, 40 5 S 70 2, 99 6"/></svg></span></li>
-              </ul>
-            </div>
-          </div>
-        </article>
-
-        <article class="diff-panel is-last flex items-center px-5 pt-16 md:pl-10 md:pt-0">
-          <div class="w-full rounded-[1.5rem] bg-ink-900 px-6 pt-12 text-cream md:rounded-[2rem] md:px-14 md:pt-16" style="min-height:62%">
-            <p class="text-[clamp(1.8rem,4.6vw,4.6rem)] font-black leading-[1.35] tracking-tight" data-diff-answer><span class="text-accent">AI業務改善支援</span>は、お客様に入り込み、その会社に合うやり方で、使えるようになるまで伴走します</p>
-            <div class="h-12 md:h-16"></div>
-          </div>
-        </article>
-
-      </div>
-    </div>
-  </section>
-
-  <!-- ========== SERVICE ========== -->
-  <section id="service" data-section data-theme="ink" class="relative px-5 pt-40 md:px-8 md:pt-60">
-    <h2 class="sec-title" data-split data-prox>Service</h2>
     <div class="grid gap-6 pt-10 md:grid-cols-12">
-      <p class="text-[clamp(1.6rem,3.2vw,2.8rem)] font-black leading-snug md:col-span-6" data-reveal>AI業務改善支援とは</p>
-      <p class="leading-loose text-fgsub md:col-span-5 md:col-start-8" data-reveal>お客様に入り込んで伴走するのが特徴です。現状をお聞きしたうえで、ベストなAIの使い方をご提案し、実際に使えるようになるまで支援します。</p>
+      <p class="text-[clamp(1.6rem,3.2vw,2.8rem)] font-black leading-snug md:col-span-6" data-reveal>研修・コンサル・ツール導入との違い</p>
+      <p class="leading-loose text-fgsub md:col-span-5 md:col-start-8" data-reveal>AIを業務に取り入れる方法はいくつかあります。それぞれに良さがある一方で、こんな落とし穴があります。</p>
     </div>
 
-    <div class="grid gap-8 pt-20 md:grid-cols-12 md:pt-32">
-      <div class="hidden md:col-span-5 md:block">
-        <div class="sticky top-[16vh] flex items-start gap-3 font-display font-wide leading-none">
-          <div class="num-window text-[clamp(10rem,24vw,24rem)] text-accent"><div class="num-roll" id="numRoll"><span>1</span><span>2</span><span>3</span></div></div>
-          <span class="pt-4 text-4xl text-fgsub">/3</span>
-        </div>
+    <div class="cmp-wrap mt-[60px] overflow-x-auto" data-reveal>
+      <table class="cmp">
+        <thead>
+          <tr><th scope="col"><span class="sr-only">項目</span></th><th scope="col">研修</th><th scope="col">コンサル</th><th scope="col">ツール導入</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">メリット</th>
+            <td><ul><li>社員がまとめて基礎を学べる</li><li>費用と期間の見通しが立てやすい</li></ul></td>
+            <td><ul><li>専門家の視点で、課題を整理してもらえる</li><li>会社全体の方針や計画を立てられる</li></ul></td>
+            <td><ul><li>導入が簡単で、すぐに使い始められる</li></ul></td>
+          </tr>
+          <tr class="is-pit">
+            <th scope="row">デメリット</th>
+            <td><ul>
+              <li><span class="pitfall relative">決まった内容しかやらない<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 6 C 15 2, 25 9, 40 5 S 70 2, 99 6"/></svg></span></li>
+              <li><span class="pitfall relative">基礎的な内容になりがち<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 5 C 20 9, 35 1, 55 6 S 85 8, 99 4"/></svg></span></li>
+              <li><span class="pitfall relative">やりっぱなしで、その後の実務に影響しない<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 6 C 15 2, 25 9, 40 5 S 70 2, 99 6"/></svg></span></li>
+            </ul></td>
+            <td><ul>
+              <li><span class="pitfall relative">提案や資料で終わり、現場では動かないことが多い<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 5 C 20 9, 35 1, 55 6 S 85 8, 99 4"/></svg></span></li>
+              <li><span class="pitfall relative">費用が高く、小さな改善は頼みにくい<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 6 C 15 2, 25 9, 40 5 S 70 2, 99 6"/></svg></span></li>
+              <li><span class="pitfall relative">実際に手を動かすのは、結局は自社の社員<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 5 C 20 9, 35 1, 55 6 S 85 8, 99 4"/></svg></span></li>
+            </ul></td>
+            <td><ul>
+              <li><span class="pitfall relative">ChatGPT や Claude を直接使うより、コスパが悪くなりがち<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 6 C 15 2, 25 9, 40 5 S 70 2, 99 6"/></svg></span></li>
+              <li><span class="pitfall relative">結局、そのツールの使い方を覚えなければならない<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 5 C 20 9, 35 1, 55 6 S 85 8, 99 4"/></svg></span></li>
+              <li><span class="pitfall relative">最終的には、それぞれが自分のAIを使うことになる<svg class="scribble" viewBox="0 0 100 10" preserveAspectRatio="none"><path pathLength="1" d="M1 6 C 15 2, 25 9, 40 5 S 70 2, 99 6"/></svg></span></li>
+            </ul></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="text-balance pt-20 text-[clamp(1.8rem,4.2vw,4.2rem)] font-black leading-[1.35] tracking-tight md:pt-28" data-split>AI業務改善支援は、お客様に入り込み、その会社に合うやり方で、使えるようになるまで伴走します</p>
+  </section>
+  <!-- ========== SERVICE ========== -->
+  <!-- Service：固定区間（上 80px・下 20px）／柱の間隔 12px／柱の余白 20px／見出し 32px／本文 16px -->
+  <section id="service" data-section data-theme="ink" class="relative pt-40 md:pt-60">
+    <div class="px-5 md:px-8">
+      <h2 class="sec-title" data-split data-prox>Service</h2>
+      <div class="grid gap-6 pt-10 md:grid-cols-12">
+        <p class="text-[clamp(1.6rem,3.2vw,2.8rem)] font-black leading-snug md:col-span-6" data-reveal>AI業務改善支援とは</p>
+        <p class="leading-loose text-fgsub md:col-span-5 md:col-start-8" data-reveal>お客様に入り込んで伴走するのが特徴です。現状をお聞きしたうえで、ベストなAIの使い方をご提案し、実際に使えるようになるまで支援します。</p>
       </div>
-      <div class="md:col-span-7">
-        <div class="step border-t border-line pt-10 md:min-h-[72vh]" data-step="0">
-          <p class="font-display text-6xl font-wide text-accent md:hidden">1</p>
-          <h3 class="pt-4 text-[clamp(2rem,4.4vw,3.8rem)] font-black leading-tight md:pt-0">現状をお聞きする</h3>
-          <ul class="grid gap-4 pt-10 text-lg md:text-xl">
-            <li class="border-b border-line pb-4">業務の流れと、かかっている時間</li>
-            <li class="border-b border-line pb-4">社内の体制と、AIの習熟度</li>
-            <li class="border-b border-line pb-4">AIに渡してよい情報の範囲</li>
-          </ul>
-          <div class="h-16"></div>
-        </div>
-        <div class="step border-t border-line pt-10 md:min-h-[72vh]" data-step="1">
-          <p class="font-display text-6xl font-wide text-accent md:hidden">2</p>
-          <h3 class="pt-4 text-[clamp(2rem,4.4vw,3.8rem)] font-black leading-tight md:pt-0">ベストな使い方を提案</h3>
-          <ul class="grid gap-4 pt-10 text-lg md:text-xl">
-            <li class="border-b border-line pb-4">今ある道具で済むものから順に</li>
-            <li class="border-b border-line pb-4">費用と手間が見合う形で</li>
-            <li class="border-b border-line pb-4">小さく試して、効果を確かめる</li>
-          </ul>
-          <div class="h-16"></div>
-        </div>
-        <div class="step border-t border-line pt-10 md:min-h-[72vh]" data-step="2">
-          <p class="font-display text-6xl font-wide text-accent md:hidden">3</p>
-          <h3 class="pt-4 text-[clamp(2rem,4.4vw,3.8rem)] font-black leading-tight md:pt-0">使えるまで支援</h3>
-          <ul class="grid gap-4 pt-10 text-lg md:text-xl">
-            <li class="border-b border-line pb-4">設定や作成まで一緒に進める</li>
-            <li class="border-b border-line pb-4">実際の業務で使ってみる</li>
-            <li class="border-b border-line pb-4">うまくいかない所はすぐ直す</li>
-          </ul>
-          <div class="pt-10">
-            <p class="font-bold text-accent">ご要望に応じて</p>
-            <ul class="flex flex-wrap gap-3 pt-4" data-reveal="stagger">
-              <li class="rounded-full border border-line px-5 pt-2 pb-2">ツールの開発</li>
-              <li class="rounded-full border border-line px-5 pt-2 pb-2">担当者へのレクチャー</li>
-              <li class="rounded-full border border-line px-5 pt-2 pb-2">社員が使えるように環境を整える</li>
-            </ul>
-          </div>
+    </div>
+
+    <div class="pc-area relative mt-16 md:mt-20">
+      <div class="pc-sticky px-5 md:sticky md:top-0 md:px-5 md:pt-20" >
+        <div class="pc-cards flex flex-col gap-3 md:flex-row">
+          <!-- 柱の上を渡る1本の線（絡まった線 → 波 → まっすぐ） -->
+          <svg class="pc-line" aria-hidden="true" focusable="false"><path class="pc-line-path" pathLength="1"/><circle class="pc-line-tip" r="5"/></svg>
+          <article class="pc-card">
+            <p class="font-mono text-sm">01</p>
+            <div class="pc-body">
+              <h3 class="pc-title">現状をお聞きする</h3>
+              <ul><li>業務の流れと、かかっている時間</li><li>社内の体制と、AIの習熟度</li><li>AIに渡してよい情報の範囲</li></ul>
+            </div>
+          </article>
+          <article class="pc-card">
+            <p class="font-mono text-sm">02</p>
+            <div class="pc-body">
+              <h3 class="pc-title">ベストな使い方を提案</h3>
+              <ul><li>今ある道具で済むものから順に</li><li>費用と手間が見合う形で</li><li>小さく試して、効果を確かめる</li></ul>
+            </div>
+          </article>
+          <article class="pc-card">
+            <p class="font-mono text-sm">03</p>
+            <div class="pc-body">
+              <h3 class="pc-title">使えるまで支援</h3>
+              <ul><li>設定や作成まで一緒に進める</li><li>実際の業務で使ってみる</li><li>うまくいかない所はすぐ直す</li></ul>
+            </div>
+          </article>
         </div>
       </div>
     </div>
 
-    <div class="relative grid items-center gap-6 pt-28 md:grid-cols-12 md:pt-40">
-      <p class="text-[clamp(2rem,5vw,5rem)] font-black leading-[1.3] tracking-tight md:col-span-7" data-split>入り込んで、柔軟に改善していくのが強みです。</p>
-      <div class="relative md:col-span-5" data-duo>
+    <div class="grid gap-10 px-5 pt-20 md:grid-cols-12 md:px-8 md:pt-28">
+      <div class="md:col-span-6">
+        <p class="font-bold">ご要望に応じて</p>
+        <ul class="grid gap-4 pt-6 text-lg md:text-xl" data-reveal="stagger">
+          <li class="border-b border-line pb-4">ツールの開発</li>
+          <li class="border-b border-line pb-4">担当者へのレクチャー</li>
+          <li class="border-b border-line pb-4">社員が使えるように環境を整える</li>
+        </ul>
+      </div>
+      <div class="relative md:col-span-5 md:col-start-8" data-duo>
         <img src="assets/img/duo-idea.webp" alt="アイデアをひらめいたいっちーとかわっち" class="w-full" loading="lazy" decoding="async" data-bounce width="1536" height="1024" data-cursor-label="Tap!">
         <span class="bulb-glow" aria-hidden="true"></span>
       </div>
     </div>
+    <p class="px-5 pt-20 text-[clamp(2rem,5vw,5rem)] font-black leading-[1.3] tracking-tight md:px-8 md:pt-28" data-split>入り込んで、柔軟に改善していくのが強みです。</p>
   </section>
-
   <!-- ========== CASE ========== -->
   <section id="case" data-section data-theme="ink" class="relative pt-40 md:pt-60">
     <div class="relative px-5 md:px-8">
-      <h2 class="sec-title" data-split data-prox>Case</h2>
+      <h2 class="case-title font-display" data-split>CASE</h2>
       <div class="absolute right-2 top-[-1rem] w-[46vw] max-w-[520px] md:right-8 md:top-[-5rem]" data-duo>
         <img src="assets/img/duo-laptop.webp" alt="パソコンで作業するいっちーとかわっち" class="w-full" data-bounce width="1536" height="1024" loading="lazy" decoding="async" data-cursor-label="Tap!">
       </div>
@@ -371,12 +293,9 @@
 
     <!-- CASE 01 -->
     <article class="case px-5 pt-20 md:px-8 md:pt-32" id="case01">
-      <div class="grid items-end gap-4 md:grid-cols-12 md:gap-8">
-        <p class="font-display font-wide text-[clamp(6rem,16vw,15rem)] leading-[.8] tracking-[-.05em] text-accent md:col-span-3" data-split>01</p>
-        <div class="md:col-span-9">
-          <ul class="flex flex-wrap gap-2 text-sm"><li class="rounded-full border border-line px-4 pt-1 pb-1">人材紹介</li><li class="rounded-full border border-line px-4 pt-1 pb-1">社員20名規模</li></ul>
-          <h3 class="pt-5 text-[clamp(1.7rem,3.6vw,3.4rem)] font-black leading-snug" data-reveal>書類を渡すだけで、受かりやすい求人をAIがピックアップ</h3>
-        </div>
+      <div>
+        <p class="text-sm text-fgsub">人材紹介　社員20名規模</p>
+        <h3 class="pt-5 text-[clamp(1.7rem,3.6vw,3.4rem)] font-black leading-snug" data-reveal>書類を渡すだけで、受かりやすい求人をAIがピックアップ</h3>
       </div>
       <div class="case-media relative mt-12 aspect-video overflow-hidden bg-black" data-media data-cursor-label="Play / Pause">
         <video class="h-full w-full object-cover" src="assets/video/case1.mp4" poster="assets/img/case1-poster.jpg" muted loop playsinline preload="metadata" aria-label="事例01のデモ動画"></video>
@@ -384,35 +303,33 @@
       <div class="grid gap-10 pt-14 md:grid-cols-12">
         <div class="md:col-span-5" data-reveal="stagger">
           <p class="leading-[2.1]">circusの多くの求人から、キャリアアドバイザーが求人票を1件ずつ読んで、求職者に合う求人を探していた事例です。</p>
-          <p class="mt-8 rounded-2xl border border-line px-6 pt-5 pb-5 text-sm leading-[2] text-fgsub">circus（サーカス）とは転職支援の会社どうしが、持っている求人を共有できるサービスです。自社が取引していない企業の求人も紹介できるので、転職したい人に提案できる求人が大きく増えます。</p>
+          <p class="mt-8 border-t border-line pt-5 text-sm leading-[2] text-fgsub">circus（サーカス）とは転職支援の会社どうしが、持っている求人を共有できるサービスです。自社が取引していない企業の求人も紹介できるので、転職したい人に提案できる求人が大きく増えます。</p>
         </div>
         <div class="md:col-span-6 md:col-start-7" data-reveal="stagger">
           <h4 class="text-xl font-black text-accent">改善の概要</h4>
           <p class="pt-4 text-lg leading-[2.1]">履歴書・職務経歴書・面談の文字起こしを渡すだけで、AIがcircusで求人を絞り込み、求人票の本文や担当者からの伝達事項まで読んで、書類通過の見込みを判定します。</p>
         </div>
       </div>
-      <div class="grid pt-16 md:grid-cols-2">
-        <div class="border-t border-line pt-8 md:pr-10">
-          <p class="font-display text-3xl font-wide text-fgsub">Before</p>
-          <p class="pt-4 font-display font-wide text-[clamp(3.5rem,8vw,7rem)] leading-none tracking-[-.04em]"><span data-count="1000">0</span><span class="font-jp text-[.3em] font-black tracking-normal">件以上</span></p>
-          <p class="pt-5 leading-[2]">検索すると1,000件以上。読み切れずにタグだけで選び、条件の見落としで書類落ちや辞退が起きていました。</p>
+      <!-- 成果カード：白い面（余白 28px 46px 48px）／26px の太字／数字に色の帯 -->
+      <div class="rs-list">
+        <div class="rs-card">
+          <p class="rs-label font-display">Before</p>
+          <p class="rs-title">検索すると<mark>1,000件以上</mark>。</p>
+          <p class="rs-sub">読み切れずにタグだけで選び、条件の見落としで書類落ちや辞退が起きていました。</p>
         </div>
-        <div class="mt-10 border-t-2 border-accent pt-8 md:mt-0 md:pl-10">
-          <p class="font-display text-3xl font-wide text-accent">After</p>
-          <p class="pt-4 text-[clamp(1.7rem,3vw,2.6rem)] font-black leading-snug">求人が書類通過の見込み（％）と根拠つきで届きます。</p>
-          <p class="pt-5 leading-[2]">同じ会社の企業求人も探し、手数料も取りこぼしません。</p>
+        <div class="rs-card">
+          <p class="rs-label font-display">After</p>
+          <p class="rs-title">求人が書類通過の見込み（％）と根拠つきで届きます。</p>
+          <p class="rs-sub">同じ会社の企業求人も探し、手数料も取りこぼしません。</p>
         </div>
       </div>
     </article>
 
     <!-- CASE 02 -->
     <article class="case px-5 pt-32 md:px-8 md:pt-52" id="case02">
-      <div class="grid items-end gap-4 md:grid-cols-12 md:gap-8">
-        <p class="font-display font-wide text-[clamp(6rem,16vw,15rem)] leading-[.8] tracking-[-.05em] text-accent md:col-span-3" data-split>02</p>
-        <div class="md:col-span-9">
-          <ul class="flex flex-wrap gap-2 text-sm"><li class="rounded-full border border-line px-4 pt-1 pb-1">人材紹介</li><li class="rounded-full border border-line px-4 pt-1 pb-1">社員20名規模</li></ul>
-          <h3 class="pt-5 text-[clamp(1.7rem,3.6vw,3.4rem)] font-black leading-snug" data-reveal>circusへの登録・推薦文・求人選びを、AIがまとめて担当</h3>
-        </div>
+      <div>
+        <p class="text-sm text-fgsub">人材紹介　社員20名規模</p>
+        <h3 class="pt-5 text-[clamp(1.7rem,3.6vw,3.4rem)] font-black leading-snug" data-reveal>circusへの登録・推薦文・求人選びを、AIがまとめて担当</h3>
       </div>
       <div class="case-media relative mt-12 aspect-video overflow-hidden bg-black" data-media data-cursor-label="Play / Pause">
         <video class="h-full w-full object-cover" src="assets/video/case2.mp4" poster="assets/img/case2-poster.jpg" muted loop playsinline preload="metadata" aria-label="事例02のデモ動画（ナレーションあり）"></video>
@@ -427,39 +344,25 @@
           <p class="pt-4 text-sm leading-[2] text-fgsub">人材紹介歴5年以上のアドバイザーが設計・監修しています。</p>
         </div>
       </div>
-      <div class="pt-16" data-meter data-ratio="0.04">
-        <div class="grid items-center gap-3 md:grid-cols-[8rem_1fr_14rem] md:gap-6">
-          <span class="font-display text-xl font-wide text-fgsub">Before</span>
-          <div class="meter-bar"><i class="bg-fgsub" style="width:100%"></i></div>
-          <span class="font-black md:text-right">10〜20分 ＋ 約30分</span>
+      <!-- 成果カード：白い面（余白 28px 46px 48px）／26px の太字／数字に色の帯 -->
+      <div class="rs-list">
+        <div class="rs-card">
+          <p class="rs-label font-display">Before</p>
+          <p class="rs-title">登録と推薦文に<mark>10〜20分</mark>、求人探しに<mark>約30分</mark>かかっていました。</p>
         </div>
-        <div class="grid items-center gap-3 pt-6 md:grid-cols-[8rem_1fr_14rem] md:gap-6">
-          <span class="font-display text-xl font-wide text-accent">After</span>
-          <div class="meter-bar"><i class="meter-after bg-accent" style="width:100%"></i></div>
-          <span class="text-2xl font-black text-accent md:text-right">約1分</span>
-        </div>
-      </div>
-      <div class="grid pt-14 md:grid-cols-2">
-        <div class="border-t border-line pt-8 md:pr-10">
-          <p class="font-display text-3xl font-wide text-fgsub">Before</p>
-          <p class="pt-5 leading-[2]">登録と推薦文に10〜20分、求人探しに約30分かかっていました。</p>
-        </div>
-        <div class="mt-10 border-t-2 border-accent pt-8 md:mt-0 md:pl-10">
-          <p class="font-display text-3xl font-wide text-accent">After</p>
-          <p class="pt-4 text-[clamp(1.7rem,3vw,2.6rem)] font-black leading-snug">人の作業は約1分で、あとは任せるだけ。</p>
-          <p class="pt-5 leading-[2]">求人は「安全圏・本命・挑戦」に分けて届きます。</p>
+        <div class="rs-card">
+          <p class="rs-label font-display">After</p>
+          <p class="rs-title">人の作業は<mark>約1分</mark>で、あとは任せるだけ。</p>
+          <p class="rs-sub">求人は「安全圏・本命・挑戦」に分けて届きます。</p>
         </div>
       </div>
     </article>
 
     <!-- CASE 03 -->
     <article class="case px-5 pt-32 md:px-8 md:pt-52" id="case03">
-      <div class="grid items-end gap-4 md:grid-cols-12 md:gap-8">
-        <p class="font-display font-wide text-[clamp(6rem,16vw,15rem)] leading-[.8] tracking-[-.05em] text-accent md:col-span-3" data-split>03</p>
-        <div class="md:col-span-9">
-          <ul class="flex flex-wrap gap-2 text-sm"><li class="rounded-full border border-line px-4 pt-1 pb-1">人材紹介</li><li class="rounded-full border border-line px-4 pt-1 pb-1">社員20名規模</li></ul>
-          <h3 class="pt-5 text-[clamp(1.7rem,3.6vw,3.4rem)] font-black leading-snug" data-reveal>会議ブースの予約を、チャットの一言で自動に</h3>
-        </div>
+      <div>
+        <p class="text-sm text-fgsub">人材紹介　社員20名規模</p>
+        <h3 class="pt-5 text-[clamp(1.7rem,3.6vw,3.4rem)] font-black leading-snug" data-reveal>会議ブースの予約を、チャットの一言で自動に</h3>
       </div>
       <div class="case-media relative mt-12 aspect-video overflow-hidden bg-black" data-media data-cursor-label="Play / Pause">
         <video class="h-full w-full object-cover" src="assets/video/case3.mp4" poster="assets/img/case3-poster.jpg" muted loop playsinline preload="metadata" aria-label="事例03のデモ動画"></video>
@@ -473,27 +376,16 @@
           <p class="pt-4 text-lg leading-[2.1]">ChatGPTに予約したい日時を伝えるだけで、AIがアプリを操作して予約を取る仕組みを作りました。途中のログインだけ、人が2回確認します。</p>
         </div>
       </div>
-      <div class="pt-16" data-meter data-ratio="0.2">
-        <div class="grid items-center gap-3 md:grid-cols-[8rem_1fr_14rem] md:gap-6">
-          <span class="font-display text-xl font-wide text-fgsub">Before</span>
-          <div class="meter-bar"><i class="bg-fgsub" style="width:100%"></i></div>
-          <span class="font-black md:text-right">5〜10分</span>
+      <!-- 成果カード：白い面（余白 28px 46px 48px）／26px の太字／数字に色の帯 -->
+      <div class="rs-list">
+        <div class="rs-card">
+          <p class="rs-label font-display">Before</p>
+          <p class="rs-title">動きの重いアプリで1時間ずつ入力。1日7枠を押さえるのに<mark>5〜10分</mark>かかっていました。</p>
         </div>
-        <div class="grid items-center gap-3 pt-6 md:grid-cols-[8rem_1fr_14rem] md:gap-6">
-          <span class="font-display text-xl font-wide text-accent">After</span>
-          <div class="meter-bar"><i class="meter-after bg-accent" style="width:100%"></i></div>
-          <span class="text-2xl font-black text-accent md:text-right">1〜2分</span>
-        </div>
-      </div>
-      <div class="grid pt-14 md:grid-cols-2">
-        <div class="border-t border-line pt-8 md:pr-10">
-          <p class="font-display text-3xl font-wide text-fgsub">Before</p>
-          <p class="pt-5 leading-[2]">動きの重いアプリで1時間ずつ入力。1日7枠を押さえるのに5〜10分かかっていました。</p>
-        </div>
-        <div class="mt-10 border-t-2 border-accent pt-8 md:mt-0 md:pl-10">
-          <p class="font-display text-3xl font-wide text-accent">After</p>
-          <p class="pt-4 text-[clamp(1.7rem,3vw,2.6rem)] font-black leading-snug">指示を出したら、あとは任せるだけ。</p>
-          <p class="pt-5 leading-[2]">確認を含めても1〜2分で終わります。</p>
+        <div class="rs-card">
+          <p class="rs-label font-display">After</p>
+          <p class="rs-title">指示を出したら、あとは任せるだけ。</p>
+          <p class="rs-sub">確認を含めても<mark>1〜2分</mark>で終わります。</p>
         </div>
       </div>
     </article>
@@ -504,22 +396,23 @@
     <h2 class="sec-title" data-split data-prox>And More</h2>
     <div class="flex flex-wrap items-end justify-between gap-6 pt-10">
       <p class="text-[clamp(1.6rem,3.2vw,2.8rem)] font-black leading-snug" data-reveal>他にも、こんな改善ができます</p>
-      <button type="button" id="shakeBtn" class="rounded-full bg-ink-900 px-6 pt-3 pb-3 font-bold text-cream" data-magnetic data-cursor-hover>ゆらす</button>
+      <button type="button" id="shakeBtn" class="rounded-full border border-ink-900 bg-white px-6 pt-3 pb-3 font-bold text-ink-900" data-cursor-hover data-roll>ゆらす</button>
     </div>
 
-    <div id="playground" class="playground relative mt-10 overflow-hidden rounded-[1.5rem] border border-line bg-paper" style="height:72vh;height:72svh;min-height:460px" data-cursor-label="Drag">
+    <!-- タグが落ちて積もる（幅 100vw・高さ 72vh） -->
+    <div id="playground" class="playground relative ml-[-1.25rem] mt-10 w-[calc(100%+2.5rem)] overflow-hidden border-b border-t border-line md:ml-[-2rem] md:w-[calc(100%+4rem)]" style="height:72vh;height:72svh;min-height:460px" data-cursor-label="Drag">
       <p class="pointer-events-none absolute left-5 top-4 text-xs text-fgsub md:left-6 md:top-5">ドラッグで投げられます</p>
     </div>
 
-    <div class="mt-16 grid border-l border-t border-line sm:grid-cols-2 lg:grid-cols-4" id="moreGrid">
-      <div class="more-cell border-b border-r border-line pl-6 pt-6" data-cat="0"><h3 class="text-2xl font-black">営業</h3><ul class="grid gap-2 pt-4 text-sm leading-relaxed text-fgsub"><li>商談の議事録と次の打ち手の整理</li><li>提案書・見積書の下書き</li><li>お客様ごとの対応履歴のまとめ</li></ul><div class="h-8"></div></div>
-      <div class="more-cell border-b border-r border-line pl-6 pt-6" data-cat="1"><h3 class="text-2xl font-black">マーケティング</h3><ul class="grid gap-2 pt-4 text-sm leading-relaxed text-fgsub"><li>SNS投稿・ブログ記事の下書き</li><li>広告の文案とバナー案</li><li>アンケートや口コミの分析</li></ul><div class="h-8"></div></div>
-      <div class="more-cell border-b border-r border-line pl-6 pt-6" data-cat="2"><h3 class="text-2xl font-black">経理・事務</h3><ul class="grid gap-2 pt-4 text-sm leading-relaxed text-fgsub"><li>請求書・領収書の読み取りと入力</li><li>経費精算のチェック</li><li>定型の書類作成</li></ul><div class="h-8"></div></div>
-      <div class="more-cell border-b border-r border-line pl-6 pt-6" data-cat="3"><h3 class="text-2xl font-black">人事・総務</h3><ul class="grid gap-2 pt-4 text-sm leading-relaxed text-fgsub"><li>求人票・面接の質問づくり</li><li>入社手続きの案内</li><li>社内規程への問い合わせ対応</li></ul><div class="h-8"></div></div>
-      <div class="more-cell border-b border-r border-line pl-6 pt-6" data-cat="4"><h3 class="text-2xl font-black">お客様対応</h3><ul class="grid gap-2 pt-4 text-sm leading-relaxed text-fgsub"><li>よくある質問への自動回答</li><li>問い合わせメールの返信案</li><li>電話の内容の要約</li></ul><div class="h-8"></div></div>
-      <div class="more-cell border-b border-r border-line pl-6 pt-6" data-cat="5"><h3 class="text-2xl font-black">Web制作</h3><ul class="grid gap-2 pt-4 text-sm leading-relaxed text-fgsub"><li>AIでデザインから自動で制作</li><li>WordPressのプラグイン開発</li><li>複雑な仕様も低価格で実現</li></ul><div class="h-8"></div></div>
-      <div class="more-cell border-b border-r border-line pl-6 pt-6" data-cat="6"><h3 class="text-2xl font-black">情報共有</h3><ul class="grid gap-2 pt-4 text-sm leading-relaxed text-fgsub"><li>議事録の自動作成と共有</li><li>社内の情報の一元化</li><li>日報・週報のまとめ</li></ul><div class="h-8"></div></div>
-      <div class="more-cell border-b border-r border-line pl-6 pt-6" data-cat="7"><h3 class="text-2xl font-black">社内のAI活用</h3><ul class="grid gap-2 pt-4 text-sm leading-relaxed text-fgsub"><li>上手な人の使い方を全員に共有</li><li>業務ごとのAIの使い方マニュアル</li><li>安全に使うためのルールづくり</li></ul><div class="h-8"></div></div>
+    <div class="mt-16 border-t border-line" id="moreGrid">
+      <div class="more-cell border-b border-line pt-[2.625em]" data-cat="0"><div class="grid gap-4 md:grid-cols-12"><h3 class="text-xl font-black md:col-span-4 md:text-2xl">営業</h3><ul class="grid gap-2 leading-relaxed text-fgsub md:col-span-8"><li>商談の議事録と次の打ち手の整理</li><li>提案書・見積書の下書き</li><li>お客様ごとの対応履歴のまとめ</li></ul></div><div class="h-[2.625em]"></div></div>
+      <div class="more-cell border-b border-line pt-[2.625em]" data-cat="1"><div class="grid gap-4 md:grid-cols-12"><h3 class="text-xl font-black md:col-span-4 md:text-2xl">マーケティング</h3><ul class="grid gap-2 leading-relaxed text-fgsub md:col-span-8"><li>SNS投稿・ブログ記事の下書き</li><li>広告の文案とバナー案</li><li>アンケートや口コミの分析</li></ul></div><div class="h-[2.625em]"></div></div>
+      <div class="more-cell border-b border-line pt-[2.625em]" data-cat="2"><div class="grid gap-4 md:grid-cols-12"><h3 class="text-xl font-black md:col-span-4 md:text-2xl">経理・事務</h3><ul class="grid gap-2 leading-relaxed text-fgsub md:col-span-8"><li>請求書・領収書の読み取りと入力</li><li>経費精算のチェック</li><li>定型の書類作成</li></ul></div><div class="h-[2.625em]"></div></div>
+      <div class="more-cell border-b border-line pt-[2.625em]" data-cat="3"><div class="grid gap-4 md:grid-cols-12"><h3 class="text-xl font-black md:col-span-4 md:text-2xl">人事・総務</h3><ul class="grid gap-2 leading-relaxed text-fgsub md:col-span-8"><li>求人票・面接の質問づくり</li><li>入社手続きの案内</li><li>社内規程への問い合わせ対応</li></ul></div><div class="h-[2.625em]"></div></div>
+      <div class="more-cell border-b border-line pt-[2.625em]" data-cat="4"><div class="grid gap-4 md:grid-cols-12"><h3 class="text-xl font-black md:col-span-4 md:text-2xl">お客様対応</h3><ul class="grid gap-2 leading-relaxed text-fgsub md:col-span-8"><li>よくある質問への自動回答</li><li>問い合わせメールの返信案</li><li>電話の内容の要約</li></ul></div><div class="h-[2.625em]"></div></div>
+      <div class="more-cell border-b border-line pt-[2.625em]" data-cat="5"><div class="grid gap-4 md:grid-cols-12"><h3 class="text-xl font-black md:col-span-4 md:text-2xl">Web制作</h3><ul class="grid gap-2 leading-relaxed text-fgsub md:col-span-8"><li>AIでデザインから自動で制作</li><li>WordPressのプラグイン開発</li><li>複雑な仕様も低価格で実現</li></ul></div><div class="h-[2.625em]"></div></div>
+      <div class="more-cell border-b border-line pt-[2.625em]" data-cat="6"><div class="grid gap-4 md:grid-cols-12"><h3 class="text-xl font-black md:col-span-4 md:text-2xl">情報共有</h3><ul class="grid gap-2 leading-relaxed text-fgsub md:col-span-8"><li>議事録の自動作成と共有</li><li>社内の情報の一元化</li><li>日報・週報のまとめ</li></ul></div><div class="h-[2.625em]"></div></div>
+      <div class="more-cell border-b border-line pt-[2.625em]" data-cat="7"><div class="grid gap-4 md:grid-cols-12"><h3 class="text-xl font-black md:col-span-4 md:text-2xl">社内のAI活用</h3><ul class="grid gap-2 leading-relaxed text-fgsub md:col-span-8"><li>上手な人の使い方を全員に共有</li><li>業務ごとのAIの使い方マニュアル</li><li>安全に使うためのルールづくり</li></ul></div><div class="h-[2.625em]"></div></div>
     </div>
   </section>
 
@@ -533,37 +426,36 @@
       </div>
     </div>
 
-    <div class="sp-wrap flex flex-col gap-4 pt-14 md:flex-row">
-      <article class="sp-panel relative flex min-h-[64vh] flex-col overflow-hidden rounded-[1.5rem] border border-line px-6 pt-8 md:px-10 md:pt-10" data-reveal>
-        <div class="flex items-start justify-between gap-4">
-          <h3 class="text-[clamp(1.8rem,3vw,2.8rem)] font-black leading-tight">スポットでのご支援</h3>
-          <span class="sp-arrow text-4xl text-accent">→</span>
-        </div>
-        <p class="pt-6 text-xl font-bold text-accent">ピンポイントで、問題を解決する</p>
-        <p class="pt-2 text-fgsub">決まった課題を、短い期間で片づけたいときに</p>
-        <ul class="mt-auto grid gap-3 pt-10 text-lg">
-          <li class="border-t border-line pt-3">業務に合わせたツールの開発</li>
-          <li class="border-t border-line pt-3">社員・担当者向けの研修やレクチャー</li>
-          <li class="border-t border-line pt-3">今の業務の棚卸しと、AI化の進め方のご提案</li>
-        </ul>
-        <div class="h-8 md:h-10"></div>
-      </article>
-      <article class="sp-panel relative flex min-h-[64vh] flex-col overflow-hidden rounded-[1.5rem] bg-cream px-6 pt-8 text-ink-900 md:px-10 md:pt-10" data-reveal>
-        <div class="flex items-start justify-between gap-4">
-          <h3 class="text-[clamp(1.8rem,3vw,2.8rem)] font-black leading-tight">継続的な全面支援</h3>
-          <span class="sp-arrow text-4xl text-accent-deep">→</span>
-        </div>
-        <p class="pt-6 text-xl font-bold text-accent-deep">チームに入り込み、AI化を次々と進める</p>
-        <p class="pt-2 text-[#5E5A52]">会社全体の業務を、順番に変えていきたいときに</p>
-        <ul class="mt-auto grid gap-3 pt-10 text-lg">
-          <li class="border-t border-ink-900/15 pt-3">定期的なMTGで、困りごとを拾い続ける</li>
-          <li class="border-t border-ink-900/15 pt-3">効果の大きい業務から、順にAI化する</li>
-          <li class="border-t border-ink-900/15 pt-3">社内でAIを使いこなせる人を育てる</li>
-        </ul>
-        <div class="h-8 md:h-10"></div>
-      </article>
+    <!-- Support：枠 20px／左右2分割（白・黒）／円 460px・線 16px／円の中 28px 太字／中央の説明は 20px に色の帯 -->
+    <div class="pl-frame mt-14">
+      <div class="pl-inner">
+        <article class="pl-half pl-light">
+          <div class="pl-circle"><div>
+            <h3 class="pl-name">スポットでのご支援</h3>
+            <p class="pl-text">ピンポイントで、<br>問題を解決する</p>
+          </div></div>
+          <p class="pl-when">決まった課題を、短い期間で片づけたいときに</p>
+          <ul class="pl-list">
+            <li>業務に合わせたツールの開発</li>
+            <li>社員・担当者向けの研修やレクチャー</li>
+            <li>今の業務の棚卸しと、AI化の進め方のご提案</li>
+          </ul>
+        </article>
+        <article class="pl-half pl-dark">
+          <div class="pl-circle"><div>
+            <h3 class="pl-name">継続的な全面支援</h3>
+            <p class="pl-text">チームに入り込み、<br>AI化を次々と進める</p>
+          </div></div>
+          <p class="pl-when">会社全体の業務を、順番に変えていきたいときに</p>
+          <ul class="pl-list">
+            <li>定期的なMTGで、困りごとを拾い続ける</li>
+            <li>効果の大きい業務から、順にAI化する</li>
+            <li>社内でAIを使いこなせる人を育てる</li>
+          </ul>
+        </article>
+        <p class="pl-center"><span>ご要望・ご予算に応じて</span><span>ベストな形をご提案しますので、</span><span>まずはお話をお聞かせください。</span></p>
+      </div>
     </div>
-    <p class="pt-12 text-lg leading-loose md:text-xl" data-reveal>ご要望・ご予算に応じてベストな形をご提案しますので、まずはお話をお聞かせください。</p>
   </section>
 
   <!-- ========== CONTACT ========== -->
@@ -575,13 +467,13 @@
       <div class="md:col-span-6">
         <div class="border-t border-line pt-6">
           <p class="text-sm font-bold">メール</p>
-          <a href="mailto:info@ichi-web-home.com" class="ul-sweep mt-3 inline-block whitespace-nowrap font-display text-[clamp(1.35rem,3.3vw,3.4rem)] leading-tight tracking-tight" style="font-variation-settings:'wdth' 100,'wght' 800" data-magnetic data-cursor-label="Mail">info@ichi-web-home.com</a>
+          <a href="mailto:info@ichi-web-home.com" class="ul-sweep mt-3 inline-block whitespace-nowrap font-display text-[clamp(1.35rem,3.3vw,3.4rem)] leading-tight tracking-tight" style="font-variation-settings:'wdth' 100,'wght' 800" data-cursor-label="Mail" data-roll>info@ichi-web-home.com</a>
         </div>
         <div class="mt-10 border-t border-line pt-6">
           <p class="text-sm font-bold">Chatwork ID</p>
           <div class="flex flex-wrap items-center gap-5 pt-3">
             <span class="font-display text-[clamp(1.5rem,4.2vw,4.2rem)] leading-tight" style="font-variation-settings:'wdth' 100,'wght' 800">tgsmmute</span>
-            <button type="button" id="copyId" class="rounded-full bg-ink-900 px-5 pt-2 pb-2 text-sm font-bold text-cream" data-magnetic data-cursor-hover>IDをコピー</button>
+            <button type="button" id="copyId" class="rounded-full border border-ink-900 bg-white px-5 pt-2 pb-2 text-sm font-bold text-ink-900" data-cursor-hover data-roll>IDをコピー</button>
           </div>
         </div>
         <p class="pt-12 text-lg font-bold">I.T.　市川 喬士</p>

@@ -1,92 +1,18 @@
 // =========================================================
-// ヒーローの WebGL：マウスとクリックに反応する、等高線入りのブロブ
+// ヒーローの WebGL：ガラスのような立体が浮かび、マウスで傾く
+//   - 素材：roughness .35 / metalness .05 / transmission .8 / ior 1.35 / thickness 3.1 / envMapIntensity .2
+//   - カメラ：視野角 20 / 露出 1.8 / 環境光 .1 / 平行光 1
+//   - ゆれ：周期 7・5・4 秒、幅 1.25・1・.75（大・中・小）
+//   - マウス：追従 1 秒 expo.out、傾き 行き .05〜.1 / 戻り -.1
 // =========================================================
 (() => {
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
-const NOISE = /* glsl */`
-vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
-vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
-vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
-vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
-float snoise(vec3 v){
-  const vec2 C=vec2(1.0/6.0,1.0/3.0); const vec4 D=vec4(0.0,0.5,1.0,2.0);
-  vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx);
-  vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.0-g; vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy);
-  vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy;
-  i=mod289(i);
-  vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
-  float n_=0.142857142857; vec3 ns=n_*D.wyz-D.xzx;
-  vec4 j=p-49.0*floor(p*ns.z*ns.z); vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.0*x_);
-  vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.0-abs(x)-abs(y);
-  vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
-  vec4 s0=floor(b0)*2.0+1.0; vec4 s1=floor(b1)*2.0+1.0; vec4 sh=-step(h,vec4(0.0));
-  vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
-  vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
-  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
-  p0*=norm.x; p1*=norm.y; p2*=norm.z; p3*=norm.w;
-  vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
-  return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
-}`;
+// 色はサイトのカラートークンから
+const COL = { accent: 0xFF5A1F, deep: 0xE0400A, navy: 0x1F2D5C, cream: 0xF2EDE3, ink: 0x23262E };
 
-const vertexShader = /* glsl */`
-uniform float uTime; uniform float uAmp; uniform float uFreq; uniform float uPulse; uniform vec3 uMouse;
-varying float vDisp; varying vec3 vNormal; varying vec3 vView;
-${NOISE}
-float disp(vec3 p){
-  float n  = snoise(p * uFreq + vec3(uTime * .22, uTime * .17, -uTime * .12));
-  float n2 = snoise(p * uFreq * 2.4 - uTime * .28) * .32;
-  float m  = smoothstep(1.5, 0.0, distance(normalize(p), normalize(uMouse))) * .28;
-  float r  = uPulse * .32 * sin(dot(normalize(p), normalize(uMouse)) * 10.0 - uTime * 14.0);
-  return (n + n2) * uAmp + m + r;
-}
-void main(){
-  vec3 p = position;
-  vec3 n = normalize(p);
-  float d = disp(p);
-  vec3 dp = p + n * d;
-  vec3 t = normalize(abs(n.y) > .99 ? cross(n, vec3(1., 0., 0.)) : cross(n, vec3(0., 1., 0.)));
-  vec3 b = normalize(cross(n, t));
-  float e = .012;
-  vec3 p1 = p + t * e; p1 = p1 + normalize(p1) * disp(p1);
-  vec3 p2 = p + b * e; p2 = p2 + normalize(p2) * disp(p2);
-  vec3 nn = normalize(cross(p1 - dp, p2 - dp));
-  if (dot(nn, n) < 0.) nn = -nn;
-  vNormal = normalize(normalMatrix * nn);
-  vec4 mv = modelViewMatrix * vec4(dp, 1.);
-  vView = normalize(-mv.xyz);
-  vDisp = d;
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const fragmentShader = /* glsl */`
-uniform vec3 uColA; uniform vec3 uColB; uniform vec3 uColC; uniform float uTime;
-varying float vDisp; varying vec3 vNormal; varying vec3 vView;
-void main(){
-  vec3 n = normalize(vNormal);
-  float fres = pow(1. - max(dot(n, vView), 0.), 2.4);
-  float t = smoothstep(-.32, .42, vDisp);
-  vec3 col = mix(uColB, uColA, t);
-  vec3 L = normalize(vec3(.5, .9, .8));
-  float diff = max(dot(n, L), 0.);
-  col *= .62 + .55 * diff;
-  vec3 H = normalize(L + vView);
-  col += pow(max(dot(n, H), 0.), 70.) * .55;
-  // 等高線
-  float k = vDisp * 13. + uTime * .06;
-  float w = fwidth(k);
-  float line = 1. - smoothstep(w * .6, w * 1.8, abs(fract(k) - .5));
-  col = mix(col, uColC, line * .9);
-  col = mix(col, uColC, fres * .45);
-  gl_FragColor = vec4(col, 1.);
-}`;
-
-const PALETTES = [
-  ['#FF5A1F', '#1F2D5C', '#F2EDE3'],
-  ['#1F2D5C', '#FF5A1F', '#F2EDE3'],
-  ['#F2EDE3', '#FF5A1F', '#15171C'],
-  ['#FF5A1F', '#15171C', '#FFD65C'],
-];
+// 大・中・小のゆれ（周期・幅）
+const SWAY = { lg: { speed: 7, range: 1.25 }, md: { speed: 5, range: 1 }, sm: { speed: 4, range: .75 } };
 
 window.initHeroGL = async function initHeroGL(canvas, section) {
   const THREE = await import(THREE_URL);
@@ -99,94 +25,128 @@ window.initHeroGL = async function initHeroGL(canvas, section) {
     return null;
   }
   const isMobile = matchMedia('(max-width: 767px)').matches;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.25 : 1.5));
   renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = THREE.LinearToneMapping;
+  renderer.toneMappingExposure = 1.8;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(32, 1, .1, 100);
-  camera.position.z = 7;
+  const camera = new THREE.PerspectiveCamera(20, 1, .1, 1000);
+  camera.position.set(0, 0, 120);
 
-  const uniforms = {
-    uTime: { value: 0 }, uAmp: { value: .3 }, uFreq: { value: 1.05 }, uPulse: { value: 0 },
-    uMouse: { value: new THREE.Vector3(0, 0, 1) },
-    uColA: { value: new THREE.Color(PALETTES[0][0]) },
-    uColB: { value: new THREE.Color(PALETTES[0][1]) },
-    uColC: { value: new THREE.Color(PALETTES[0][2]) },
+  // 環境マップ：明るい部屋を簡易的に作って映り込みに使う
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new THREE.Scene();
+  room.background = new THREE.Color(0xF2EDE3);
+  const lightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  [[-30, 25, -20, 30, 6], [30, 20, 10, 20, 8], [0, -30, 20, 40, 4]].forEach(([x, y, z, w, h]) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lightMat);
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m);
+  });
+  const envMap = pmrem.fromScene(room, .04).texture;
+
+  scene.add(new THREE.AmbientLight(0xffffff, .1));
+  const dir = new THREE.DirectionalLight(0xffffff, 1);
+  dir.position.set(Math.cos(2.65) * 50, Math.sin(5.82) * -50, 40);
+  scene.add(dir);
+
+  const material = (color) => new THREE.MeshPhysicalMaterial({
+    color, metalness: .05, roughness: .35,
+    transmission: isMobile ? 0 : .8, ior: 1.35, thickness: 3.1,
+    envMap, envMapIntensity: isMobile ? .6 : .2, side: THREE.DoubleSide, transparent: true,
+  });
+
+  // 立体（一般的な形）
+  const plus = (s) => {
+    const g = new THREE.Group();
+    const m = material(0);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(s, s * .32, s * .32), m));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(s * .32, s, s * .32), m));
+    g.userData.mat = m;
+    return g;
   };
-  const mesh = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(1.3, isMobile ? 32 : 56),
-    new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms })
-  );
-  const group = new THREE.Group();
-  group.add(mesh);
-  scene.add(group);
+  const mesh = (geo, color) => { const m = new THREE.Mesh(geo, material(color)); m.userData.mat = m.material; return m; };
+  const capsule = (r, l) => new THREE.CapsuleGeometry(r, l, 12, 32);
 
-  const base = { x: 0, y: 0, s: 1 };
+  // [形, 色, 位置(x,y,z) ※画面幅に対する割合, 大きさ, ゆれ, 回転]
+  const defs = [
+    // 主役（右側に大きく）
+    [() => mesh(capsule(3.2, 6), COL.accent), [.30, .14, 0], 1, 'lg', { x: .2, y: .5, z: .1 }],
+    [() => mesh(new THREE.BoxGeometry(7, 7, 7), COL.cream), [.14, -.02, -10], 1, 'md', { x: .5, y: .3, z: 0 }],
+    [() => mesh(new THREE.OctahedronGeometry(4.6), COL.navy), [.40, -.16, -6], 1, 'md', { x: 0, y: .6, z: .2 }],
+    // 小さい立体（奥行き方向に散らす）
+    [() => { const g = plus(3.2); g.userData.mat.color.setHex(COL.deep); return g; }, [.06, .30, -30], 1, 'sm', { x: .3, y: .4, z: .5 }],
+    [() => mesh(new THREE.BoxGeometry(2.4, 2.4, 2.4), COL.accent), [.46, .34, -40], 1, 'sm', { x: .6, y: .6, z: 0 }],
+    [() => mesh(new THREE.ConeGeometry(2, 3.6, 32), COL.cream), [.48, .02, -50], 1, 'sm', { x: .4, y: .2, z: .3 }],
+    [() => mesh(new THREE.BoxGeometry(5, 1.2, 1.2), COL.navy), [.22, .34, -20], 1, 'sm', { x: 0, y: .3, z: .6 }],
+    [() => { const g = plus(2.6); g.userData.mat.color.setHex(COL.navy); return g; }, [-.02, -.30, -60], 1, 'sm', { x: .2, y: .5, z: .2 }],
+    [() => mesh(new THREE.SphereGeometry(1.6, 32, 16), COL.deep), [.28, -.36, -25], 1, 'sm', { x: 0, y: 0, z: 0 }],
+    [() => mesh(new THREE.OctahedronGeometry(2), COL.accent), [.02, .40, -90], 1, 'sm', { x: .3, y: .5, z: 0 }],
+  ];
+  const objs = defs.slice(0, isMobile ? 6 : defs.length).map(([make, pos, scale, sway, rotate], i) => {
+    const o = make();
+    o.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    scene.add(o);
+    return { o, pos, scale: isMobile ? scale * .72 : scale, sway: SWAY[sway], rotate, phase: i * 1.7, base: new THREE.Vector3(), intro: { s: 0 } };
+  });
+
   function layout() {
     const w = section.clientWidth, h = section.clientHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    const mobile = w < 768;
-    const viewH = 2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.z;
-    const viewW = viewH * camera.aspect;
-    // 英字（左下）にかぶらないよう、右上に置く
-    base.x = mobile ? viewW * .16 : viewW * .27;
-    base.y = mobile ? viewH * .04 : viewH * .15;
-    base.s = mobile ? .58 : Math.min(.95, viewH / 5.2);
+    objs.forEach((d) => {
+      // 奥にあるものほど広い範囲に置く
+      const dist = camera.position.z - d.pos[2];
+      const viewH = 2 * Math.tan((camera.fov * Math.PI) / 360) * dist;
+      const viewW = viewH * camera.aspect;
+      const mx = isMobile ? d.pos[0] * .55 + .12 : d.pos[0];
+      d.base.set(mx * viewW, d.pos[1] * viewH + (isMobile ? viewH * .02 : 0), d.pos[2]);
+    });
   }
   layout();
   addEventListener('resize', layout);
 
-  // マウス
-  const mouse = { x: 0, y: 0, tx: 0, ty: 0, speed: 0 };
-  let lastX = 0, lastY = 0;
+  // マウス（追従 1 秒 expo.out）
+  const mouse = { x: 0, y: 0 };
+  const mx = gsap.quickTo(mouse, 'x', { duration: 1, ease: 'expo.out' });
+  const my = gsap.quickTo(mouse, 'y', { duration: 1, ease: 'expo.out' });
   addEventListener('pointermove', (e) => {
-    mouse.tx = (e.clientX / innerWidth) * 2 - 1;
-    mouse.ty = -(e.clientY / innerHeight) * 2 + 1;
-    const dx = e.clientX - lastX, dy = e.clientY - lastY;
-    mouse.speed = Math.min(1, mouse.speed + Math.hypot(dx, dy) / 600);
-    lastX = e.clientX; lastY = e.clientY;
+    mx((e.clientX / innerWidth) * 2 - 1);
+    my(-(e.clientY / innerHeight) * 2 + 1);
   });
 
-  // クリック：波紋＋配色の切り替え
-  let pal = 0;
-  section.addEventListener('click', (e) => {
-    if (e.target.closest('a,button')) return;
-    pal = (pal + 1) % PALETTES.length;
-    const [a, b, c] = PALETTES[pal].map((h) => new THREE.Color(h));
-    gsap.to(uniforms.uColA.value, { r: a.r, g: a.g, b: a.b, duration: 1.2, ease: 'power3.out' });
-    gsap.to(uniforms.uColB.value, { r: b.r, g: b.g, b: b.b, duration: 1.2, ease: 'power3.out' });
-    gsap.to(uniforms.uColC.value, { r: c.r, g: c.g, b: c.b, duration: 1.2, ease: 'power3.out' });
-    gsap.fromTo(uniforms.uPulse, { value: 1 }, { value: 0, duration: 2.2, ease: 'power2.out' });
-    gsap.fromTo(group.scale, { x: base.s * 1.18, y: base.s * .86, z: base.s }, { x: base.s, y: base.s, z: base.s, duration: 1.6, ease: 'elastic.out(1, .35)' });
-  });
-
-  // スクロールで奥へ沈む
+  // スクロールでカメラが下がる（立体は上へ流れる）
   const scroll = { p: 0 };
   window.ScrollTrigger.create({
     trigger: section, start: 'top top', end: 'bottom top', scrub: true,
     onUpdate: (self) => { scroll.p = self.progress; },
   });
 
-  const intro = { s: 0 };
   let running = false, raf = 0;
   const clock = new THREE.Clock();
   function tick() {
     raf = requestAnimationFrame(tick);
     const t = clock.getElapsedTime();
-    uniforms.uTime.value = t;
-    mouse.x += (mouse.tx - mouse.x) * .06;
-    mouse.y += (mouse.ty - mouse.y) * .06;
-    mouse.speed *= .95;
-    uniforms.uAmp.value += ((.28 + mouse.speed * .35) - uniforms.uAmp.value) * .08;
-    uniforms.uMouse.value.set(mouse.x * 1.4, mouse.y * 1.4, 1);
-
-    const s = base.s * intro.s * (1 + scroll.p * .6);
-    if (!gsap.isTweening(group.scale)) group.scale.setScalar(s);
-    group.position.set(base.x + mouse.x * .25 - scroll.p * base.x, base.y + mouse.y * .18 - scroll.p * 1.2, 0);
-    mesh.rotation.y = t * .12 + mouse.x * .5;
-    mesh.rotation.x = -mouse.y * .35;
+    camera.position.y = -scroll.p * 30;
+    objs.forEach((d) => {
+      const { o, sway, rotate } = d;
+      const k = (Math.PI * 2) / sway.speed;
+      o.position.set(
+        d.base.x + Math.cos(t * k * .5 + d.phase) * sway.range * .6,
+        d.base.y + Math.sin(t * k + d.phase) * sway.range,
+        d.base.z,
+      );
+      // 回転：1周を 8 × 周期 秒で回す割合
+      o.rotation.x += (Math.PI * 2 * rotate.x) / (8 * sway.speed) / 60;
+      o.rotation.y += (Math.PI * 2 * rotate.y) / (8 * sway.speed) / 60;
+      o.rotation.z += (Math.PI * 2 * rotate.z) / (8 * sway.speed) / 60;
+      // マウスで傾く（行き .05〜.1）
+      o.rotation.x += (-mouse.y * .1 - (o.userData.sx || 0));
+      o.rotation.y += (mouse.x * .1 - (o.userData.sy || 0));
+      o.userData.sx = -mouse.y * .1; o.userData.sy = mouse.x * .1;
+      o.scale.setScalar(d.scale * d.intro.s);
+    });
     renderer.render(scene, camera);
   }
   function start() { if (!running) { running = true; clock.start(); tick(); } }
@@ -203,8 +163,8 @@ window.initHeroGL = async function initHeroGL(canvas, section) {
   return {
     // オープニングで呼ぶ
     reveal() {
-      return gsap.to(intro, { s: 1, duration: 2, ease: 'elastic.out(1, .45)' });
+      return gsap.to(objs.map((d) => d.intro), { s: 1, duration: 1.6, ease: 'expo.out', stagger: .08 });
     },
   };
-}
+};
 })();

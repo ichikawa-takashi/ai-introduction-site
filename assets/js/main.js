@@ -137,18 +137,6 @@ safe('cursor', () => {
 });
 
 // ---------------------------------------------------------
-// ヘッダーの時計
-// ---------------------------------------------------------
-safe('clock', () => {
-  const el = $('#clock');
-  const tick = () => {
-    const d = new Date();
-    el.textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
-  };
-  tick(); setInterval(tick, 1000);
-});
-
-// ---------------------------------------------------------
 // メニュー
 // ---------------------------------------------------------
 const menu = $('#menu'), menuBtn = $('#menuBtn'), menuLabel = $('#menuLabel');
@@ -214,13 +202,17 @@ safe('reveals', () => {
   // ヒーローの英字はオープニングで出すので、ここでは分割だけ
   $$('.hero-line').forEach((l) => gsap.set(split(l), { y: 0, yPercent: 110 }));
 
+  // 見出し：文字が上から手前に倒れるように出る
+  // y −80%・rotateX −90° → 0、.9s、文字の間隔 .024s、ぼかし 2.5px → 0
   $$('[data-split]').forEach((el) => {
     const chars = split(el);
     if (reduce) return;
-    gsap.from(chars, {
-      yPercent: 115, rotate: 7, duration: 1.25, ease: 'expo.out',
-      stagger: Math.min(.045, .7 / chars.length),
+    gsap.fromTo(chars, { y: '-80%', rotateX: -90, opacity: 0, transformPerspective: 600 }, {
+      y: '0%', rotateX: 0, opacity: 1, duration: .9, ease: 'power4.out',
+      stagger: Math.min(.024, .7 / chars.length),
       scrollTrigger: { trigger: el, start: 'top 88%' },
+      onUpdate() { el.style.filter = `blur(${((1 - this.progress()) * 2.5).toFixed(2)}px)`; },
+      onComplete() { el.style.filter = ''; },
     });
   });
 
@@ -232,8 +224,9 @@ safe('reveals', () => {
 
   $$('[data-clip]').forEach((el) => {
     if (reduce) return;
-    gsap.fromTo(el, { clipPath: 'inset(100% 0% 0% 0% round 1.25rem)' }, {
-      clipPath: 'inset(0% 0% 0% 0% round 1.25rem)', duration: 1.5, ease: 'expo.inOut',
+    // 画像の切り替えを clip-path で steps(5)・.7s
+    gsap.fromTo(el, { clipPath: 'inset(100% 0% 0% 0%)' }, {
+      clipPath: 'inset(0% 0% 0% 0%)', duration: .7, ease: 'steps(5)',
       scrollTrigger: { trigger: el, start: 'top 82%' },
     });
   });
@@ -241,20 +234,6 @@ safe('reveals', () => {
   $$('[data-parallax]').forEach((el) => {
     if (reduce) return;
     gsap.fromTo(el, { yPercent: -8 }, { yPercent: 8, ease: 'none', scrollTrigger: { trigger: el.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } });
-  });
-
-  // 写真を傾ける
-  $$('[data-tilt]').forEach((el) => {
-    if (!fine || reduce) return;
-    gsap.set(el, { transformPerspective: 900 });
-    const rxTo = gsap.quickTo(el, 'rotationX', { duration: .8, ease: 'power3' });
-    const ryTo = gsap.quickTo(el, 'rotationY', { duration: .8, ease: 'power3' });
-    el.addEventListener('pointermove', (e) => {
-      const r = el.getBoundingClientRect();
-      ryTo(((e.clientX - r.left) / r.width - .5) * 14);
-      rxTo(-((e.clientY - r.top) / r.height - .5) * 14);
-    });
-    el.addEventListener('pointerleave', () => { rxTo(0); ryTo(0); });
   });
 
   // 数字のカウントアップ
@@ -288,83 +267,130 @@ safe('reveals', () => {
 });
 
 // ---------------------------------------------------------
-// カーソルに近い文字ほど、細く・狭くなる（可変フォント）
+// 英字の太さ：スクロールが速いほど細くなり、止まると戻る（可変フォント）
+// 基準 800 から「速さ × 17」だけ細く（下限 380）、追従 0.18
 // ---------------------------------------------------------
 safe('proximity', () => {
-  if (!fine || reduce) return;
-  const groups = $$('[data-prox]').map((el) => ({ el, chars: split(el).map((c) => ({ c, w: 125, g: 800, lw: 0, lg: 0 })) }));
-  let mx = -9999, my = -9999, active = 0;
-  addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; active = 90; });
-  addEventListener('scroll', () => { if (active < 30) active = 30; }, { passive: true });
+  if (reduce) return;
+  const BASE = 800, MIN = 380, K = 17;
+  const fv = (g) => `'wdth' 125, 'wght' ${Math.round(g)}`;
+  const vis = new Set();
+  let lastY = scrollY, v = 0, cur = BASE, last = BASE;
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { vis.add(e.target); e.target.style.fontVariationSettings = fv(cur); }
+    else vis.delete(e.target);
+  }));
+  $$('[data-prox]').forEach((el) => io.observe(el));
   gsap.ticker.add(() => {
-    if (active <= 0) return;
-    active--;
-    for (const grp of groups) {
-      const r = grp.el.getBoundingClientRect();
-      if (r.bottom < -50 || r.top > innerHeight + 50) continue;
-      const radius = Math.max(180, r.height * 1.6);
-      const near = my > r.top - radius && my < r.bottom + radius;
-      const rects = near ? grp.chars.map((o) => o.c.getBoundingClientRect()) : null;
-      grp.chars.forEach((o, i) => {
-        let tw = 125, tg = 800;
-        if (rects) {
-          const cr = rects[i];
-          const d = Math.hypot(cr.left + cr.width / 2 - mx, cr.top + cr.height / 2 - my);
-          const f = Math.max(0, 1 - d / radius);
-          const e = f * f * (3 - 2 * f);
-          tw = 125 - e * 60; tg = 800 - e * 560;
-        }
-        o.w += (tw - o.w) * .14; o.g += (tg - o.g) * .14;
-        if (Math.abs(o.w - o.lw) > .2 || Math.abs(o.g - o.lg) > 2) {
-          o.c.style.fontVariationSettings = `'wdth' ${o.w.toFixed(1)}, 'wght' ${Math.round(o.g)}`;
-          o.lw = o.w; o.lg = o.g;
-        }
-      });
-    }
+    const y = scrollY;
+    v += (Math.abs(y - lastY) - v) * .2;
+    lastY = y;
+    cur += (Math.max(MIN, BASE - v * K) - cur) * .18;
+    if (Math.abs(cur - last) < 1.5) return;
+    last = cur;
+    const str = fv(cur);
+    vis.forEach((el) => { el.style.fontVariationSettings = str; });
   });
 });
 
 // ---------------------------------------------------------
-// Difference：横スクロール＋落とし穴に手書き線
+// Numbers：固定した画面で、スクロールの進み具合に合わせて数字を切り替える
+// 段階 0・25・50・75%、切り替えは CSS の 0.7s
+// ---------------------------------------------------------
+safe('numbers', () => {
+  const sec = $('#numbers'), item = $('.nm-item', sec);
+  const RATIOS = [0, .25, .5, .75];
+  const items = $$('.nm-list li', sec);
+  let cur = -1;
+  const apply = (st) => {
+    if (st === cur) return;
+    cur = st;
+    item.dataset.stage = st;
+    items.forEach((li, i) => {
+      li.classList.toggle('is-active', i === st);
+      const b = $('button', li);
+      if (i === st) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+  };
+  const st = ScrollTrigger.create({
+    trigger: sec, start: 'top top', end: 'bottom bottom',
+    onUpdate: (self) => {
+      const p = self.progress;
+      apply(p >= RATIOS[3] ? 3 : p >= RATIOS[2] ? 2 : p >= RATIOS[1] ? 1 : 0);
+    },
+  });
+  apply(0);
+  // 左の項目を押すと、その段階の位置まで移動する
+  items.forEach((li, i) => $('button', li).addEventListener('click', () => {
+    const y = st.start + (st.end - st.start) * RATIOS[i] + (i ? 3 : 0);
+    if (lenis) lenis.scrollTo(y, { duration: 1 }); else scrollTo({ top: y, behavior: 'smooth' });
+  }));
+});
+
+// ---------------------------------------------------------
+// Difference：デメリットに手描きの線（コマ送りで描く）
+// 1.4s を steps(12)。スマホと動きを減らす設定では最初から表示
 // ---------------------------------------------------------
 safe('difference', () => {
-  const mm = gsap.matchMedia();
-  mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
-    const pin = $('.diff-pin'), track = $('.diff-track');
-    const dist = () => track.scrollWidth - innerWidth;
-    const tween = gsap.to(track, {
-      x: () => -dist(), ease: 'none',
-      scrollTrigger: { trigger: pin, start: 'top top', end: () => `+=${dist()}`, pin: true, scrub: 1, invalidateOnRefresh: true, anticipatePin: 1 },
-    });
-    $$('.diff-panel', track).forEach((p) => {
-      const h3 = $('h3', p);
-      if (h3) gsap.from(h3, { xPercent: 25, opacity: 0, ease: 'none', scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 95%', end: 'left 45%', scrub: true } });
-      const paths = $$('.scribble path', p);
-      if (paths.length) gsap.to(paths, { strokeDashoffset: 0, duration: .7, stagger: .25, ease: 'power2.inOut', scrollTrigger: { trigger: p, containerAnimation: tween, start: 'left 40%' } });
-    });
-    const last = $('.diff-panel.is-last > div', track);
-    gsap.fromTo(last, { scale: .7, rotate: -4, borderRadius: '6rem' }, { scale: 1, rotate: 0, borderRadius: '2rem', ease: 'none', scrollTrigger: { trigger: last.parentElement, containerAnimation: tween, start: 'left right', end: 'left 10%', scrub: true } });
-  });
-  mm.add('(max-width: 767px), (prefers-reduced-motion: reduce)', () => {
-    $$('.scribble path').forEach((p) => gsap.to(p, { strokeDashoffset: 0, duration: .8, ease: 'power2.inOut', scrollTrigger: { trigger: p.closest('li'), start: 'top 82%' } }));
+  const still = reduce || innerWidth < 768;
+  $$('.scribble path').forEach((p) => {
+    if (still) { p.style.strokeDashoffset = 0; return; }
+    gsap.to(p, { strokeDashoffset: 0, duration: 1.4, ease: 'steps(12)', scrollTrigger: { trigger: p.closest('li'), start: 'top 82%' } });
   });
 });
 
 // ---------------------------------------------------------
-// Service：左の大きな数字が、右の手順に合わせて回る
+// Service：固定した画面で、工程の柱が下から伸びる
 // ---------------------------------------------------------
 safe('service', () => {
-  const roll = $('#numRoll');
-  const steps = $$('.step');
-  steps[0]?.classList.add('is-active');
-  steps.forEach((s, i) => ScrollTrigger.create({
-    trigger: s, start: 'top 55%', end: 'bottom 55%',
-    onToggle: (self) => {
-      if (!self.isActive) return;
-      steps.forEach((x) => x.classList.toggle('is-active', x === s));
-      roll.style.transform = `translateY(${-i}em)`;
-    },
-  }));
+  // 柱の上を渡る1本の線：絡まった線（現状）→ 波（提案）→ まっすぐ（使えるまで）
+  // スクロールに合わせて線が左から右へ描かれる
+  const box = $('.pc-cards'), path = $('.pc-line-path'), tip = $('.pc-line-tip');
+  const st = { p: reduce ? 1 : 0 };
+  let len = 0;
+  const draw = () => {
+    if (!len) return;
+    path.style.strokeDashoffset = 1 - st.p;
+    const pt = path.getPointAtLength(len * st.p);
+    tip.setAttribute('cx', pt.x.toFixed(1));
+    tip.setAttribute('cy', pt.y.toFixed(1));
+    tip.style.opacity = st.p > .003 ? 1 : 0;
+  };
+  const build = () => {
+    const W = box.clientWidth, H = box.clientHeight;
+    if (W < 10 || H < 10 || getComputedStyle(path.ownerSVGElement).display === 'none') return;
+    path.ownerSVGElement.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const s = W / 3, cy = H * .44, pts = [];
+    // 1本目の柱：ループしながら進む。両端は線の高さに戻し、大きさは不ぞろいにする
+    const N1 = 420, loops = 5.5, x0 = s * .08, l1 = s * .86;
+    for (let i = 0; i <= N1; i++) {
+      const t = i / N1, a = t * loops * Math.PI * 2;
+      const r = H * .12 * Math.sin(Math.PI * t) ** .6 * (.72 + .28 * Math.sin(t * 19 + 1));
+      pts.push([x0 + t * l1 + r * Math.sin(a), cy - r * (1 - Math.cos(a))]);
+    }
+    // 2本目の柱：波がだんだん小さくなる
+    const N2 = 160;
+    for (let i = 0; i <= N2; i++) {
+      const u = i / N2;
+      pts.push([s + u * s, cy + H * .06 * (1 - u) ** 1.4 * Math.sin(u * 3.5 * Math.PI * 2)]);
+    }
+    // 3本目の柱：まっすぐ
+    pts.push([W - s * .1, cy]);
+    path.setAttribute('d', `M${pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`);
+    len = path.getTotalLength();
+    draw();
+  };
+  new ResizeObserver(build).observe(box);
+
+  const mm = gsap.matchMedia();
+  mm.add('(min-width: 768px) and (prefers-reduced-motion: no-preference)', () => {
+    const cards = $$('.pc-card');
+    const tl = gsap.timeline({ scrollTrigger: { trigger: '.pc-area', start: 'top top', end: 'bottom bottom', scrub: 1 } });
+    cards.forEach((c, i) => {
+      tl.fromTo(c, { clipPath: `inset(${82 + i * 6}% 0% 0% 0%)` }, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'none', duration: 1 }, i * .35);
+    });
+    tl.to(st, { p: 1, ease: 'none', duration: 1.7, onUpdate: draw }, 0);
+  });
 });
 
 // ---------------------------------------------------------
@@ -390,7 +416,7 @@ safe('cases', () => {
   $$('[data-media]').forEach((m) => {
     const v = $('video', m);
     if (!reduce) {
-      gsap.fromTo(m, { clipPath: 'inset(9% 15% 9% 15% round 3rem)' }, { clipPath: 'inset(0% 0% 0% 0% round 1rem)', ease: 'none', scrollTrigger: { trigger: m, start: 'top 95%', end: 'center 55%', scrub: 1 } });
+      gsap.fromTo(m, { clipPath: 'inset(9% 15% 9% 15%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'none', scrollTrigger: { trigger: m, start: 'top 95%', end: 'center 55%', scrub: 1 } });
       gsap.fromTo(v, { scale: 1.3 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: m, start: 'top bottom', end: 'center 55%', scrub: 1 } });
     }
 
@@ -498,53 +524,153 @@ safe('cases', () => {
     });
   });
 
-  $$('[data-meter]').forEach((m) => {
-    const r = +m.dataset.ratio;
-    const bar = $('.meter-after', m);
-    if (reduce) { bar.style.width = `${r * 100}%`; return; }
-    gsap.fromTo(bar, { width: '100%' }, { width: `${r * 100}%`, ease: 'power2.inOut', scrollTrigger: { trigger: m, start: 'top 82%', end: 'top 38%', scrub: 1 } });
+});
+
+// ---------------------------------------------------------
+// ヒーロー：マウスの軌跡にキャラクターが現れ、縮みながら消える（文字の後ろ）
+// 115px 動くごとに1枚、位置の追従 .1、.8s expo.out で移動、.45s 後に .9s で消えつつ .25 まで縮む
+// ---------------------------------------------------------
+safe('trail', () => {
+  const hero = $('#top'), layer = $('#heroTrail');
+  if (!fine || reduce || !layer) return;
+  const srcs = [['mini-icchy-laugh', 360, 357], ['mini-kawacchi-wink', 360, 281], ['mini-kawacchi-smile', 360, 292], ['mini-duo-heads', 360, 231]];
+  const imgs = [];
+  for (let k = 0; k < 2; k++) srcs.forEach(([n, w, h]) => {
+    const im = new Image();
+    im.src = `assets/img/${n}.webp`; im.alt = ''; im.decoding = 'async';
+    im.className = 'trail-img'; im.dataset.r = h / w;
+    layer.appendChild(im); imgs.push(im);
+  });
+  const size = () => Math.round(Math.min(170, Math.max(110, innerWidth * .1)));
+  let mx = 0, my = 0, cx = 0, cy = 0, lx = 0, ly = 0, idx = 0, z = 1, inside = false, primed = false;
+  const vis = watchVisible(hero, '0px');
+  hero.addEventListener('pointermove', (e) => {
+    const r = hero.getBoundingClientRect();
+    mx = e.clientX - r.left; my = e.clientY - r.top; inside = true;
+    if (!primed) { cx = lx = mx; cy = ly = my; primed = true; }
+  });
+  hero.addEventListener('pointerleave', () => { inside = false; });
+  gsap.ticker.add(() => {
+    if (!vis.on || !primed) return;
+    cx += (mx - cx) * .1; cy += (my - cy) * .1;
+    if (!inside || Math.hypot(mx - lx, my - ly) < 115) return;
+    lx = mx; ly = my;
+    const im = imgs[idx]; idx = (idx + 1) % imgs.length;
+    const w = size(), h = w * im.dataset.r;
+    gsap.killTweensOf(im);
+    gsap.timeline()
+      .set(im, { width: w, opacity: 1, scale: 1, zIndex: ++z, x: cx - w / 2, y: cy - h / 2 })
+      .to(im, { duration: .8, ease: 'expo.out', x: mx - w / 2, y: my - h / 2 }, 0)
+      .to(im, { duration: .9, ease: 'power1.out', opacity: 0 }, .45)
+      .to(im, { duration: .9, ease: 'quint.out', scale: .25 }, .45);
   });
 });
 
 // ---------------------------------------------------------
-// キャラクター：ふわふわ浮く／クリックで跳ねる
+// Case の動画：マウスを乗せると枠が少し縮み、中の動画が膨らんでマウスと逆に動く
+// 枠 .975・中 1.05、中 ±1.8%・枠 ±.9%、.75s
+// ---------------------------------------------------------
+safe('mediaHover', () => {
+  if (!fine || reduce) return;
+  const D = .75, E = 'power3.out';
+  $$('.case-media').forEach((m) => {
+    const v = $('video', m);
+    if (!v) return;
+    const q = (el, p) => gsap.quickTo(el, p, { duration: D, ease: E });
+    const vx = q(v, 'xPercent'), vy = q(v, 'yPercent'), fx = q(m, 'xPercent'), fy = q(m, 'yPercent');
+    m.addEventListener('mouseenter', () => {
+      gsap.to(m, { scale: .975, duration: 1, ease: 'power1.out', overwrite: 'auto' });
+      gsap.to(v, { scaleX: 1.05, duration: 1, delay: .1, ease: 'back.out', overwrite: 'auto' });
+      gsap.to(v, { scaleY: 1.05, duration: 1, ease: 'power4.out' });
+    });
+    m.addEventListener('mousemove', (e) => {
+      const r = m.getBoundingClientRect();
+      const jx = ((e.clientX - r.left) / r.width - .5) * 2, jy = ((e.clientY - r.top) / r.height - .5) * 2;
+      vx(-jx * 1.8); vy(-jy * 1.8); fx(-jx * .9); fy(-jy * .9);
+    }, { passive: true });
+    m.addEventListener('mouseleave', () => {
+      vx(0); vy(0); fx(0); fy(0);
+      gsap.to(m, { scale: 1, duration: D, ease: E, overwrite: 'auto' });
+      gsap.to(v, { scaleX: 1, scaleY: 1, duration: D, ease: E, overwrite: 'auto' });
+    });
+  });
+});
+
+// ---------------------------------------------------------
+// Case の成果カード：下から傾いて飛び込み、まっすぐ止まる
+// y 画面の 55%・rotateZ 24° → 0、1.1s power3.out、カードの間隔 .12s
+// ---------------------------------------------------------
+safe('resultCards', () => {
+  if (reduce) return;
+  // 最初から見えない状態にしておき、画面に入ったら飛び込ませる
+  // （位置の測り直しで初期状態が消えないよう、初期状態は set で固定し、再生は1回だけ）
+  $$('.rs-list').forEach((list) => {
+    const cards = $$('.rs-card', list);
+    gsap.set(cards, { y: innerHeight * .55, rotation: 24, autoAlpha: 0 });
+    ScrollTrigger.create({
+      trigger: list, start: 'top 85%', once: true,
+      onEnter: () => {
+        gsap.to(cards, { y: 0, rotation: 0, duration: 1.1, ease: 'power3.out', stagger: .12 });
+        gsap.to(cards, { autoAlpha: 1, duration: .35, ease: 'power1.out', stagger: .12 });
+      },
+    });
+  });
+});
+
+// ---------------------------------------------------------
+// ボタン・メール：マウスを乗せると文字が上に抜け、下から同じ文字が入る
+// yPercent −100、power4.inOut、.6s、文字の間隔 .05s（長い文字は全体で .5s に収める）
+// ---------------------------------------------------------
+safe('roll', () => {
+  if (!fine || reduce) return;
+  $$('[data-roll]').forEach((el) => {
+    const text = el.textContent.trim();
+    el.setAttribute('aria-label', text);
+    const wrap = document.createElement('span');
+    wrap.className = 'roll';
+    wrap.setAttribute('aria-hidden', 'true');
+    [...text].forEach((c) => {
+      const sp = document.createElement('span');
+      sp.className = 'roll-ch'; sp.dataset.ch = c; sp.textContent = c;
+      wrap.appendChild(sp);
+    });
+    el.replaceChildren(wrap);
+    const chs = [...wrap.children];
+    const st = Math.min(.05, .5 / chs.length);
+    el.addEventListener('mouseenter', () => gsap.fromTo(chs, { yPercent: 0 }, { yPercent: -100, duration: .6, ease: 'power4.inOut', stagger: st, overwrite: true }));
+  });
+});
+
+// ---------------------------------------------------------
+// キャラクター
+// 登場／ときどき揺れる／クリックでジャンプ／寝ているときの呼吸
+//   （動きの値は style.css の chPop・chSway・chJump に記載）
 // ---------------------------------------------------------
 safe('characters', () => {
-  $$('[data-bounce]').forEach((img, i) => {
-    const wrap = img.closest('[data-duo],[data-guide]') || img;
-    if (!reduce) {
-      if (img.closest('[data-sleep]')) gsap.to(img, { scaleY: 1.04, scaleX: .99, transformOrigin: '50% 100%', duration: 1.8, ease: 'sine.inOut', yoyo: true, repeat: -1 });
-      else gsap.to(img, { y: -12, duration: 2.4 + (i % 3) * .3, ease: 'sine.inOut', yoyo: true, repeat: -1 });
-    }
+  $$('[data-bounce]').forEach((img) => {
     img.addEventListener('click', () => {
-      if (gsap.isTweening(wrap) && wrap._jumping) return;
-      wrap._jumping = true;
-      gsap.timeline({ onComplete: () => { wrap._jumping = false; } })
-        .to(wrap, { scaleX: 1.08, scaleY: .9, duration: .12, ease: 'power2.out', transformOrigin: '50% 100%' })
-        .to(wrap, { scaleX: .95, scaleY: 1.06, y: -50, rotation: rand(-6, 6), duration: .32, ease: 'power2.out' })
-        .to(wrap, { scaleX: 1, scaleY: 1, y: 0, rotation: 0, duration: 1, ease: 'bounce.out' });
+      if (reduce || img.classList.contains('is-jump')) return;
+      img.classList.add('is-jump');
     });
+    img.addEventListener('animationend', (e) => { if (e.target === img && e.animationName === 'chJump') img.classList.remove('is-jump'); });
   });
   if (reduce) return;
-  $$('[data-duo]').forEach((w) => gsap.from(w, { opacity: 0, scale: .8, y: 80, duration: 1.6, ease: 'elastic.out(1, .6)', scrollTrigger: { trigger: w, start: 'top 62%' } }));
-  $$('[data-guide]').forEach((w) => gsap.from(w, { xPercent: 30, opacity: 0, rotation: 6, duration: 1.4, ease: 'expo.out', scrollTrigger: { trigger: w, start: 'top 85%' } }));
-  $$('[data-sleep]').forEach((w) => gsap.from(w, { y: -260, rotation: -25, duration: 1.4, ease: 'bounce.out', scrollTrigger: { trigger: w, start: 'top 90%' } }));
-});
-
-// ---------------------------------------------------------
-// マグネット（ボタンがカーソルに吸い寄せられる）
-// ---------------------------------------------------------
-safe('magnetic', () => {
-  if (!fine || reduce) return;
-  $$('[data-magnetic]').forEach((el) => {
-    const xTo = gsap.quickTo(el, 'x', { duration: .7, ease: 'elastic.out(1, .4)' });
-    const yTo = gsap.quickTo(el, 'y', { duration: .7, ease: 'elastic.out(1, .4)' });
-    el.addEventListener('pointermove', (e) => {
-      const r = el.getBoundingClientRect();
-      xTo((e.clientX - r.left - r.width / 2) * .3);
-      yTo((e.clientY - r.top - r.height / 2) * .4);
+  // 寝ているかわっち：わずかに膨らんで戻る
+  $$('[data-sleep] [data-bounce]').forEach((img) => gsap.to(img, { scaleX: 1.02, scaleY: 1.025, transformOrigin: '50% 100%', duration: 1.8, ease: 'sine.inOut', yoyo: true, repeat: -1 }));
+  // ときどき小さく揺れる（常には動かさない）
+  const idle = (w) => {
+    const v = watchVisible(w, '0px');
+    const tick = () => { if (v.on && !document.hidden) w.classList.add('is-sway'); gsap.delayedCall(rand(6, 10), tick); };
+    gsap.delayedCall(rand(3, 6), tick);
+  };
+  $$('[data-duo],[data-guide],[data-sleep]').forEach((w) => {
+    w.classList.add('js-pop');
+    ScrollTrigger.create({ trigger: w, start: 'top 85%', once: true, onEnter: () => w.classList.add('is-pop') });
+    w.addEventListener('animationend', (e) => {
+      if (e.target !== w) return;
+      if (e.animationName === 'chPop') { w.classList.replace('is-pop', 'js-done'); w.classList.replace('js-pop', 'js-shown'); if (!w.matches('[data-sleep]')) idle(w); }
+      if (e.animationName === 'chSway') w.classList.replace('is-sway', 'js-idle');
     });
-    el.addEventListener('pointerleave', () => { xTo(0); yTo(0); });
   });
 });
 
@@ -590,7 +716,7 @@ safe('keyboard', () => {
 });
 
 // ---------------------------------------------------------
-// And More：タグが降ってきて、つかんで投げられる（Matter.js）
+// And More：タグが降ってきて、つかんで投げられる・ゆらせる（Matter.js）
 // ---------------------------------------------------------
 const playground = { start: () => {}, shake: () => {} };
 safe('playground', () => {
