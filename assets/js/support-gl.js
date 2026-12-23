@@ -18,7 +18,7 @@ window.initSupportGL = async function initSupportGL(canvas, inner, circles, stat
   } catch (e) {
     return null;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.LinearToneMapping;
   renderer.toneMappingExposure = 1.8;
@@ -126,6 +126,11 @@ window.initSupportGL = async function initSupportGL(canvas, inner, circles, stat
   }
   syncTube();
   new ResizeObserver(syncTube).observe(circles[0]);
+  // シェーダーを先に作っておく（初めて描くときに止まらないように）
+  // compileAsync は GPU 側の準備が終わるのを待つ間、ほかの処理を止めない
+  try { await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera)); } catch (e) { /* 描くときに作られる */ }
+  // 一度だけ描いて、映り込み用の画像なども GPU に送っておく（画面外なので見えない）
+  if (!ScrollTrigger.isInViewport(inner)) { renderer.render(scene, camera); renderer.clear(); }
 
   function start() { if (!running) { running = true; last = 0; raf = requestAnimationFrame(tick); } }
   function stop() { running = false; cancelAnimationFrame(raf); }

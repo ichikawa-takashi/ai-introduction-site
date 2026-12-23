@@ -25,8 +25,9 @@ window.initHeroGL = async function initHeroGL(canvas, section) {
     return null;
   }
   const isMobile = matchMedia('(max-width: 767px)').matches;
-  // 解像度の上限（重さ対策：PC 1.25 倍・スマホ 1 倍）。遅いときは下の自動調整でさらに下げる
-  let dpr = Math.min(devicePixelRatio, isMobile ? 1 : 1.25);
+  // 解像度の上限（重さ対策：PC・スマホとも 1 倍。形がやわらかくアンチエイリアスも効くので見た目の差は小さい）
+  // 遅い環境では、下の「最初の計測」と「自動調整」でさらに下げる
+  let dpr = Math.min(devicePixelRatio, 1);
   renderer.setPixelRatio(dpr);
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.LinearToneMapping;
@@ -126,11 +127,47 @@ window.initHeroGL = async function initHeroGL(canvas, section) {
     onUpdate: (self) => { scroll.p = self.progress; },
   });
 
+  // ---- 最初の計測（ローディング画面の裏で行う）----
+  // 立体を実寸にして数コマ描き、GPU の処理が終わるまでの時間を測る。
+  // 1 コマ 8ms を超えたら透け感（transmission）を切り、まだ重ければ解像度を下げる。
+  // 透け感あり・なし両方のシェーダーを先に作っておくので、あとで切り替えても止まらない。
+  const gl = renderer.getContext();
+  const px = new Uint8Array(4);
+  // 軽い版：透け感なし・不透明・表面だけ（半透明＋両面だと 1 つの立体を 2 回描くことになる）
+  const setLow = (low) => mats.forEach((m) => {
+    m.transmission = low ? 0 : (isMobile ? 0 : .8);
+    m.envMapIntensity = low || isMobile ? .28 : .2;
+    m.transparent = !low; m.side = low ? THREE.FrontSide : THREE.DoubleSide;
+    m.needsUpdate = true;
+  });
+  const bench = (n) => {
+    objs.forEach((d) => d.o.scale.setScalar(d.scale));
+    renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const t0 = performance.now();
+    for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+    return (performance.now() - t0) / n;
+  };
+  let lowered = isMobile;
+  const report = { ms: 0, dpr, low: lowered };
+  try {
+    if (isMobile) setLow(true);
+    else { setLow(true); renderer.compile(scene, camera); setLow(false); }
+    renderer.compile(scene, camera);
+    let ms = bench(5);
+    report.ms0 = +ms.toFixed(1);
+    if (ms > 8 && !lowered) { lowered = true; setLow(true); ms = bench(5); }
+    if (ms > 8) { dpr = .75; renderer.setPixelRatio(dpr); layout(); ms = bench(3); }
+    Object.assign(report, { ms: +ms.toFixed(1), dpr, low: lowered });
+  } catch (e) { /* 計測できなくても描画は続ける */ }
+  objs.forEach((d) => d.o.scale.setScalar(0));
+  renderer.clear();
+  window.__heroGL = report;
+
   let running = false, raf = 0;
   const clock = new THREE.Clock();
   // 自動の画質調整：40 コマの平均が 21ms を超えたら解像度を .2 ずつ下げ、
   // .75 倍まで下げても遅ければ、いちばん重いガラスの透け感（transmission）を切る
-  let acc = 0, frames = 0, lastT = 0, lowered = false;
+  let acc = 0, frames = 0, lastT = 0;
   function adapt(now) {
     // 描き始めの 2 秒は準備で遅くなりやすいので数えない
     if (clock.getElapsedTime() < 2) { lastT = now; return; }
@@ -145,7 +182,7 @@ window.initHeroGL = async function initHeroGL(canvas, section) {
       layout();
     } else if (!lowered) {
       lowered = true;
-      mats.forEach((m) => { m.transmission = 0; m.envMapIntensity = .6; m.needsUpdate = true; });
+      setLow(true);
     }
   }
   function tick(now) {

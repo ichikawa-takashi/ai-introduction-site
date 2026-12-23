@@ -27,6 +27,19 @@ function watchVisible(el, margin = '100px') {
   new IntersectionObserver(([en]) => { state.on = en.isIntersecting; }, { rootMargin: margin }).observe(el);
   return state;
 }
+// オープニングが終わってから、ブラウザの手すきの時間に処理する（スクロール中に重い準備をしないため）
+// スクロールが 1.2 秒以上止まっているときだけ実行し、スクロール中なら待ち直す
+let lastScrollAt = 0;
+addEventListener('scroll', () => { lastScrollAt = performance.now(); }, { passive: true });
+const whenIdle = (fn, delay = 4500) => {
+  const tryRun = () => {
+    if (document.documentElement.classList.contains('is-loading') || performance.now() - lastScrollAt < 1200) { setTimeout(tryRun, 600); return; }
+    if (window.requestIdleCallback) {
+      requestIdleCallback((dl) => { if (performance.now() - lastScrollAt < 1200 || dl.timeRemaining() < 8) setTimeout(tryRun, 600); else fn(); }, { timeout: 2000 });
+    } else fn();
+  };
+  setTimeout(tryRun, delay);
+};
 // 必要になってから外部スクリプトを読み込む
 const loadScript = (src) => new Promise((res, rej) => {
   const sc = document.createElement('script');
@@ -112,7 +125,11 @@ safe('theme', () => {
     });
   });
   const bar = $('#progress');
-  ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (s) => gsap.set(bar, { scaleX: s.progress }) });
+  // 読み進み具合のバー：GPU の層で伸ばす（2D の transform だと毎コマ画面の描き直しが起きる）
+  if (bar) {
+    gsap.set(bar, { scaleX: 0, force3D: true });
+    ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (s) => { bar.style.transform = `translate3d(0,0,0) scaleX(${s.progress.toFixed(4)})`; } });
+  }
 });
 
 // ---------------------------------------------------------
@@ -203,16 +220,15 @@ safe('reveals', () => {
   $$('.hero-line').forEach((l) => gsap.set(split(l), { y: 0, yPercent: 110 }));
 
   // 見出し：文字が上から手前に倒れるように出る
-  // y −80%・rotateX −90° → 0、.9s、文字の間隔 .024s、ぼかし 2.5px → 0
+  // y −80%・rotateX −90° → 0、.9s、文字の間隔 .024s
+  // （見出し全体へのぼかしは毎コマ描き直しになり重いので使わない。transform と opacity だけで動かす）
   $$('[data-split]').forEach((el) => {
     const chars = split(el);
     if (reduce) return;
-    gsap.fromTo(chars, { y: '-80%', rotateX: -90, opacity: 0, transformPerspective: 600 }, {
+    gsap.fromTo(chars, { y: '-80%', rotateX: -90, opacity: 0, transformPerspective: 600, force3D: true }, {
       y: '0%', rotateX: 0, opacity: 1, duration: .9, ease: 'power4.out',
       stagger: Math.min(.024, .7 / chars.length),
       scrollTrigger: { trigger: el, start: 'top 88%' },
-      onUpdate() { el.style.filter = `blur(${((1 - this.progress()) * 2.5).toFixed(2)}px)`; },
-      onComplete() { el.style.filter = ''; },
     });
   });
 
@@ -222,18 +238,27 @@ safe('reveals', () => {
     gsap.from(targets, { y: 50, opacity: 0, duration: 1.15, ease: 'power3.out', stagger: .12, scrollTrigger: { trigger: el, start: 'top 88%' } });
   });
 
+  // 写真：外枠で切り抜き、中の枠を下からせり上げる（transform だけなので GPU で動き、描き直しが起きない）
+  // 中の枠 yPercent 100 → 0（1.5s power3.out）、写真 scale 1.45 → 1.2（1.9s power2.out）
   $$('[data-clip]').forEach((el) => {
     if (reduce) return;
-    // 画像の切り替えを clip-path で steps(5)・.7s
-    gsap.fromTo(el, { clipPath: 'inset(100% 0% 0% 0%)' }, {
-      clipPath: 'inset(0% 0% 0% 0%)', duration: .7, ease: 'steps(5)',
-      scrollTrigger: { trigger: el, start: 'top 82%' },
+    const inner = $('.clip-in', el) || el;
+    const img = $('img', el);
+    gsap.set(inner, { yPercent: 100, force3D: true, willChange: 'transform' });
+    if (img) gsap.set(img, { scale: 1.45, force3D: true });
+    ScrollTrigger.create({
+      trigger: el, start: 'top 85%', once: true,
+      onEnter: () => {
+        gsap.to(inner, { yPercent: 0, duration: 1.5, ease: 'power3.out', onComplete: () => gsap.set(inner, { clearProps: 'willChange' }) });
+        if (img) gsap.to(img, { scale: 1.2, duration: 1.9, ease: 'power2.out' });
+      },
     });
   });
 
   $$('[data-parallax]').forEach((el) => {
     if (reduce) return;
-    gsap.fromTo(el, { yPercent: -8 }, { yPercent: 8, ease: 'none', scrollTrigger: { trigger: el.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } });
+    gsap.set(el, { willChange: 'transform', force3D: true });
+    gsap.fromTo(el, { yPercent: -8 }, { yPercent: 8, ease: 'none', scrollTrigger: { trigger: el.closest('[data-clip]') || el.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } });
   });
 
   // 数字のカウントアップ
@@ -330,14 +355,14 @@ safe('numbers', () => {
 });
 
 // ---------------------------------------------------------
-// Difference：デメリットに手描きの線（コマ送りで描く）
-// 1.4s を steps(12)。スマホと動きを減らす設定では最初から表示
+// Difference：デメリットに手描きの線
+// 1.2s をなめらかに描く（コマ送りはかくついて見えるのでやめた）。スマホと動きを減らす設定では最初から表示
 // ---------------------------------------------------------
 safe('difference', () => {
   const still = reduce || innerWidth < 768;
   $$('.scribble path').forEach((p) => {
     if (still) { p.style.strokeDashoffset = 0; return; }
-    gsap.to(p, { strokeDashoffset: 0, duration: 1.4, ease: 'steps(12)', scrollTrigger: { trigger: p.closest('li'), start: 'top 82%' } });
+    gsap.to(p, { strokeDashoffset: 0, duration: 1.2, ease: 'power2.inOut', scrollTrigger: { trigger: p.closest('li'), start: 'top 82%' } });
   });
 });
 
@@ -418,7 +443,8 @@ safe('cases', () => {
   $$('[data-media]').forEach((m) => {
     const v = $('video', m);
     if (!reduce) {
-      gsap.fromTo(m, { clipPath: 'inset(9% 15% 9% 15%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'none', scrollTrigger: { trigger: m, start: 'top 95%', end: 'center 55%', scrub: 1 } });
+      // 窓が広がる：clip-path だと動画の1コマごとに枠ごと描き直しになり重いので、枠を 0.8 → 1 倍に拡大する（transform のみ）
+      gsap.fromTo(m, { scale: .8, force3D: true }, { scale: 1, ease: 'none', scrollTrigger: { trigger: m, start: 'top 95%', end: 'center 55%', scrub: 1 } });
       gsap.fromTo(v, { scale: 1.3 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: m, start: 'top bottom', end: 'center 55%', scrub: 1 } });
     }
 
@@ -657,8 +683,15 @@ safe('characters', () => {
     img.addEventListener('animationend', (e) => { if (e.target === img && e.animationName === 'chJump') img.classList.remove('is-jump'); });
   });
   if (reduce) return;
+  // 画面に入っているときだけ動かす（画面外で無限に動き続けると、見えていなくても描き直しが続く）
+  const whileVisible = (el, on, off) => new IntersectionObserver(([en]) => (en.isIntersecting ? on() : off()), { rootMargin: '80px' }).observe(el);
   // 寝ているかわっち：わずかに膨らんで戻る
-  $$('[data-sleep] [data-bounce]').forEach((img) => gsap.to(img, { scaleX: 1.02, scaleY: 1.025, transformOrigin: '50% 100%', duration: 1.8, ease: 'sine.inOut', yoyo: true, repeat: -1 }));
+  $$('[data-sleep] [data-bounce]').forEach((img) => {
+    const tw = gsap.to(img, { scaleX: 1.02, scaleY: 1.025, transformOrigin: '50% 100%', duration: 1.8, ease: 'sine.inOut', yoyo: true, repeat: -1, paused: true });
+    whileVisible(img, () => tw.play(), () => tw.pause());
+  });
+  // 電球の光（CSS アニメーション）
+  $$('.bulb-glow').forEach((g) => whileVisible(g, () => g.classList.add('is-on'), () => g.classList.remove('is-on')));
   // ときどき小さく揺れる（常には動かさない）
   const idle = (w) => {
     const v = watchVisible(w, '0px');
@@ -778,19 +811,19 @@ safe('playground', () => {
     Composite.add(engine.world, Object.values(walls));
 
     const order = pills.map((p, i) => i).sort(() => Math.random() - .5);
+    // 大きさは先にまとめて読む（読む・書くを交互にすると、そのたびにレイアウトの計算がやり直しになる）
+    const sizes = pills.map((p) => [p.offsetWidth || p.width, p.offsetHeight || p.height]);
     bodies = pills.map((p, i) => {
-      const w = p.offsetWidth || p.width, h = p.offsetHeight || p.height;
+      const [w, h] = sizes[i];
       if (p.tagName === 'IMG') {
         const b = Bodies.rectangle(rand(w, Math.max(w + 1, W - w)), -h - order[i] * 24, w * .9, h * .9, { chamfer: { radius: Math.min(w, h) * .44 }, restitution: .6, friction: .2, frictionAir: .01, density: .002 });
         b.plugin = { el: p, w, h };
-        p.classList.add('is-in');
         return b;
       }
       const b = Bodies.rectangle(rand(w / 2 + 6, Math.max(w / 2 + 7, W - w / 2 - 6)), -h - order[i] * 24 - rand(0, 24), w, h, {
         chamfer: { radius: h / 2 - 1 }, restitution: .4, friction: .35, frictionAir: .014, density: .0016, angle: rand(-.5, .5),
       });
       b.plugin = { el: p, w, h };
-      p.classList.add('is-in');
       return b;
     });
     Composite.add(engine.world, bodies);
@@ -805,12 +838,15 @@ safe('playground', () => {
     Runner.run(runner, engine);
 
     const vis = watchVisible(area, '0px');
+    let shown = false;
     gsap.ticker.add(() => {
-      if (!vis.on) return;
+      if (!vis.on && shown) return;
       for (const b of bodies) {
         const { el, w, h } = b.plugin;
         el.style.transform = `translate(${b.position.x - w / 2}px, ${b.position.y - h / 2}px) rotate(${b.angle}rad)`;
       }
+      // 最初の位置を書き込んでから、まとめて表示する
+      if (!shown) { shown = true; bodies.forEach((b) => b.plugin.el.classList.add('is-in')); }
     });
     ScrollTrigger.create({ trigger: area, start: 'top bottom', end: 'bottom top', onToggle: (s) => { runner.enabled = s.isActive; } });
 
@@ -867,6 +903,7 @@ safe('playground', () => {
   $('#shakeBtn').addEventListener('click', () => playground.shake());
   // 近づいたら先に読み込んでおき、画面に入ったら落とし始める
   ScrollTrigger.create({ trigger: area, start: 'top 250%', once: true, onEnter: () => loadMatter().catch(() => {}) });
+  whenIdle(() => loadMatter().catch(() => {}), 5500);
   ScrollTrigger.create({ trigger: area, start: 'top 70%', once: true, onEnter: () => start().catch((e) => console.error(e)) });
 });
 
@@ -1001,13 +1038,14 @@ safe('support', () => {
   // リングの WebGL は、近づいてから読み込む（読めなければ CSS の円のまま動く）
   const canvas = $('.pl-gl', inner);
   if (!canvas) return;
-  ScrollTrigger.create({
-    trigger: frame, start: 'top 250%', once: true,
-    onEnter: () => loadScript('assets/js/support-gl.js')
-      .then(() => window.initSupportGL(canvas, inner, circles, state))
-      .then((gl) => { if (gl) inner.classList.add('is-gl'); })
-      .catch((e) => console.error('[support-gl]', e)),
-  });
+  // オープニング後の手すきの時間に先に準備しておき、間に合わなければ近づいたときに読み込む
+  let glLoading = null;
+  const loadGL = () => (glLoading ||= loadScript('assets/js/support-gl.js')
+    .then(() => window.initSupportGL(canvas, inner, circles, state))
+    .then((gl) => { if (gl) inner.classList.add('is-gl'); })
+    .catch((e) => console.error('[support-gl]', e)));
+  ScrollTrigger.create({ trigger: frame, start: 'top 250%', once: true, onEnter: loadGL });
+  whenIdle(loadGL);
 });
 
 // ---------------------------------------------------------
