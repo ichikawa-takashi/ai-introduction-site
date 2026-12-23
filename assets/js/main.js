@@ -286,9 +286,11 @@ safe('proximity', () => {
     v += (Math.abs(y - lastY) - v) * .2;
     lastY = y;
     cur += (Math.max(MIN, BASE - v * K) - cur) * .18;
-    if (Math.abs(cur - last) < 1.5) return;
-    last = cur;
-    const str = fv(cur);
+    // 重さ対策：太さは 20 刻みで変わったときだけ書き換える（毎コマの文字の組み直しを減らす）
+    const q = Math.round(cur / 20) * 20;
+    if (q === last) return;
+    last = q;
+    const str = fv(q);
     vis.forEach((el) => { el.style.fontVariationSettings = str; });
   });
 });

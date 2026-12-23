@@ -18,7 +18,7 @@ window.initSupportGL = async function initSupportGL(canvas, inner, circles, stat
   } catch (e) {
     return null;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.LinearToneMapping;
   renderer.toneMappingExposure = 1.8;
@@ -79,7 +79,9 @@ window.initSupportGL = async function initSupportGL(canvas, inner, circles, stat
     my(-(e.clientY / innerHeight) * 2 + 1);
   });
 
-  let running = false, raf = 0, last = 0;
+  let running = false, raf = 0, last = 0, lastKey = '';
+  // CSS の線の太さは、毎コマ読まずに大きさが変わったときだけ読む
+  let borderW = parseFloat(getComputedStyle(circles[0]).borderTopWidth) || 16;
   function tick(now) {
     raf = requestAnimationFrame(tick);
     const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
@@ -90,7 +92,7 @@ window.initSupportGL = async function initSupportGL(canvas, inner, circles, stat
       const ring = rings[i];
       // DOM の円の中心と太さに合わせる
       const scale = r.width / el.offsetWidth || 1;
-      const bw = (parseFloat(getComputedStyle(el).borderTopWidth) || 16) * scale;
+      const bw = borderW * scale;
       const radius = r.width / 2 - bw / 2;
       ring.position.set(r.left + r.width / 2 - box.left - W / 2, -(r.top + r.height / 2 - box.top - H / 2), 0);
       ring.scale.setScalar(radius / R);
@@ -104,6 +106,10 @@ window.initSupportGL = async function initSupportGL(canvas, inner, circles, stat
       ring.rotation.set(frozen[i].x * k - mouse.y * .12 * tilt, frozen[i].y * k + mouse.x * .12 * tilt, 0);
       ring.visible = state.visible !== false;
     });
+    // 位置・回転が前のコマと同じなら描き直さない
+    const key = rings.map((r) => `${r.position.x.toFixed(1)},${r.position.y.toFixed(1)},${r.scale.x.toFixed(3)},${r.rotation.x.toFixed(4)},${r.rotation.y.toFixed(4)}`).join('|') + W + 'x' + H;
+    if (key === lastKey) return;
+    lastKey = key;
     renderer.render(scene, camera);
   }
   // 線の太さを CSS に合わせるため、太さが変わったときだけ形を作り直す
@@ -111,6 +117,7 @@ window.initSupportGL = async function initSupportGL(canvas, inner, circles, stat
   function syncTube() {
     const el = circles[0];
     const bw = parseFloat(getComputedStyle(el).borderTopWidth) || 16;
+    borderW = bw; lastKey = '';
     const radius = el.offsetWidth / 2 - bw / 2;
     const tube = (bw / 2) / (radius / R);
     if (Math.abs(tube - tubeNow) < .01) return;

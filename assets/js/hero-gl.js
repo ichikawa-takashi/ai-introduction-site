@@ -25,7 +25,9 @@ window.initHeroGL = async function initHeroGL(canvas, section) {
     return null;
   }
   const isMobile = matchMedia('(max-width: 767px)').matches;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.25 : 1.5));
+  // 解像度の上限（重さ対策：PC 1.25 倍・スマホ 1 倍）。遅いときは下の自動調整でさらに下げる
+  let dpr = Math.min(devicePixelRatio, isMobile ? 1 : 1.25);
+  renderer.setPixelRatio(dpr);
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.LinearToneMapping;
   renderer.toneMappingExposure = 1.8;
@@ -50,11 +52,12 @@ window.initHeroGL = async function initHeroGL(canvas, section) {
   dir.position.set(Math.cos(2.65) * 50, Math.sin(5.82) * -50, 40);
   scene.add(dir);
 
-  const material = (color) => new THREE.MeshPhysicalMaterial({
+  const mats = [];
+  const material = (color) => mats[mats.push(new THREE.MeshPhysicalMaterial({
     color, metalness: .05, roughness: .35,
     transmission: isMobile ? 0 : .8, ior: 1.35, thickness: 3.1,
     envMap, envMapIntensity: isMobile ? .6 : .2, side: THREE.DoubleSide, transparent: true,
-  });
+  })) - 1];
 
   // 立体（一般的な形）
   const plus = (s) => {
@@ -125,8 +128,29 @@ window.initHeroGL = async function initHeroGL(canvas, section) {
 
   let running = false, raf = 0;
   const clock = new THREE.Clock();
-  function tick() {
+  // 自動の画質調整：40 コマの平均が 21ms を超えたら解像度を .2 ずつ下げ、
+  // .75 倍まで下げても遅ければ、いちばん重いガラスの透け感（transmission）を切る
+  let acc = 0, frames = 0, lastT = 0, lowered = false;
+  function adapt(now) {
+    // 描き始めの 2 秒は準備で遅くなりやすいので数えない
+    if (clock.getElapsedTime() < 2) { lastT = now; return; }
+    if (lastT) { acc += Math.min(100, now - lastT); frames++; }
+    lastT = now;
+    if (frames < 40) return;
+    const avg = acc / frames; acc = 0; frames = 0;
+    if (avg <= 21) return;
+    if (dpr > .8) {
+      dpr = Math.max(.75, dpr - .2);
+      renderer.setPixelRatio(dpr);
+      layout();
+    } else if (!lowered) {
+      lowered = true;
+      mats.forEach((m) => { m.transmission = 0; m.envMapIntensity = .6; m.needsUpdate = true; });
+    }
+  }
+  function tick(now) {
     raf = requestAnimationFrame(tick);
+    adapt(now);
     const t = clock.getElapsedTime();
     camera.position.y = -scroll.p * 30;
     objs.forEach((d) => {
@@ -149,7 +173,7 @@ window.initHeroGL = async function initHeroGL(canvas, section) {
     });
     renderer.render(scene, camera);
   }
-  function start() { if (!running) { running = true; clock.start(); tick(); } }
+  function start() { if (!running) { running = true; lastT = 0; acc = 0; frames = 0; clock.start(); raf = requestAnimationFrame(tick); } }
   function stop() { running = false; cancelAnimationFrame(raf); }
 
   window.ScrollTrigger.create({ trigger: section, start: 'top bottom', end: 'bottom top', onToggle: (self) => (self.isActive ? start() : stop()) });
