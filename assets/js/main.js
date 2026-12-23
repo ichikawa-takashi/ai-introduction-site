@@ -869,6 +869,146 @@ safe('playground', () => {
 });
 
 // ---------------------------------------------------------
+// Support：2つのご支援が、重なった円から左右に分かれる
+//   - 画面を固定し、大きな円が縮む（scale 1.8 → 1・追従 1.4 秒）
+//   - 重なった円が弾みながら左右へ（1.3 秒 elastic.out(1, .8)）
+//   - 白い面が現れる（.25 秒 power3.out）
+//   - 帯が左から伸びる（1.2 秒 expo.out・.1 秒ずつずらす）
+//   - 文字はばらばらの順に 1 文字ずつ現れ、.12 秒後に本来の色へ（間隔 .016）
+//   - 円そのものは WebGL の立体のリング（support-gl.js）。回りながら重なり、分かれると正面を向く
+// ---------------------------------------------------------
+safe('support', () => {
+  const sec = $('#support'), frame = $('.pl-frame', sec), inner = $('.pl-inner', sec);
+  if (!inner || reduce) return;
+  const halves = $$('.pl-half', inner);
+  const circles = $$('.pl-circle', inner);
+  const center = $('.pl-center', inner);
+  const bands = $$(':scope > span', center);
+  const isPC = matchMedia('(min-width: 768px)').matches;
+
+  // 文字を分割し、本来の色を覚えてから隠す（最初に光る色は背景に合わせる）
+  const prep = (el, flash) => {
+    const chars = split(el);
+    chars.forEach((c) => { c._color = getComputedStyle(c).color; });
+    gsap.set(chars, { visibility: 'hidden', color: flash });
+    return chars;
+  };
+  const show = (chars, stagger = .016) => gsap.to(gsap.utils.shuffle([...chars]), {
+    keyframes: [
+      { visibility: 'visible', duration: .1 },
+      { color: (i, c) => c._color, ease: 'steps(1)', duration: .1, delay: .12 },
+    ],
+    stagger,
+  });
+  const parts = halves.map((h) => {
+    const light = h.classList.contains('pl-light');
+    const flash = light ? '#0E0F12' : '#F2EDE3';
+    return {
+      half: h, light,
+      name: prep($('.pl-name', h), getComputedStyle(document.body).getPropertyValue('--color-accent').trim() || '#FF5A1F'),
+      text: prep($('.pl-text', h), flash),
+      rest: [$('.pl-when', h), ...$$('.pl-list li', h)],
+    };
+  });
+  const bandChars = bands.map((b) => prep(b, '#F2EDE3'));
+  gsap.set(bands, { clipPath: 'inset(0% 100% 0% 0%)' });
+  parts.forEach((pt) => gsap.set(pt.rest, { y: 32, autoAlpha: 0 }));
+
+  // 文字・帯・リストを出す部分（PC・スマホ共通）
+  const revealHalf = (tl, pt, at) => {
+    tl.add(show(pt.name, .03), at);
+    tl.add(show(pt.text), at + .1);
+    tl.to(pt.rest, { y: 0, autoAlpha: 1, duration: 1.2, ease: 'expo.out', stagger: .1 }, at + .3);
+  };
+  const revealBands = (tl, at) => {
+    tl.to(bands, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.2, ease: 'expo.out', stagger: .1 }, at);
+    bandChars.forEach((chars, i) => tl.add(show(chars, .012), at + .15 + i * .1));
+  };
+
+  if (!isPC) {
+    // スマホ：固定はせず、円ごとに回りながら弾んで現れる
+    parts.forEach((pt, i) => {
+      gsap.set(circles[i], { scale: 0, rotation: -140 });
+      const tl = gsap.timeline({ paused: true });
+      tl.to(circles[i], { scale: 1, rotation: 0, duration: 1.3, ease: 'elastic.out(1, .8)' }, 0);
+      revealHalf(tl, pt, .35);
+      ScrollTrigger.create({ trigger: pt.half, start: 'top 70%', once: true, onEnter: () => tl.play() });
+    });
+    const tlc = gsap.timeline({ paused: true });
+    revealBands(tlc, 0);
+    ScrollTrigger.create({ trigger: center, start: 'top 80%', once: true, onEnter: () => tlc.play() });
+    return;
+  }
+
+  // ---- PC：画面を固定して場面を進める ----
+  const state = { settle: 0 };
+  const lightHalf = parts.find((pt) => pt.light)?.half;
+  const lightBg = lightHalf ? getComputedStyle(lightHalf).backgroundColor : '#fff';
+  if (lightHalf) gsap.set(lightHalf, { backgroundColor: '#0E0F12' });
+
+  // 円を中央に寄せておく（中心どうしの距離の半分ずつ）
+  const offset = (el) => inner.clientWidth / 2 - (el.offsetLeft + el.offsetWidth / 2);
+  const placeCenter = () => circles.forEach((c) => gsap.set(c, { x: offset(c) }));
+  gsap.set(circles, { scale: 1.8 });
+  placeCenter();
+
+  const openTl = gsap.timeline({ paused: true });
+  openTl.fromTo(circles, { x: (i, c) => offset(c) }, { x: 0, duration: 1.3, ease: 'elastic.out(1, .8)', immediateRender: false }, 0);
+  openTl.to(state, { settle: 1, duration: 1.3, ease: 'elastic.out(1, .8)' }, 0);
+  if (lightHalf) openTl.to(lightHalf, { backgroundColor: lightBg, duration: .25, ease: 'power3.out' }, .05);
+  parts.forEach((pt) => revealHalf(openTl, pt, .2));
+  revealBands(openTl, .45);
+
+  // 縮む動きは、スクロールに 1.4 秒かけて追いつく
+  const scaleTo = (v) => gsap.to(circles, { scale: v, duration: 1.4, ease: 'power3.out', overwrite: 'auto' });
+  let opened = false;
+  // 速くスクロールしても、円が開き切らないまま次へ進まないようにする
+  //   - 固定を長めに取り（140%）、分かれる位置を手前に（40%）
+  //   - スクロールの速さに応じて、分かれる動きも速く再生する（最大 2.5 倍）
+  //   - 固定を抜けた時点で途中なら、4 倍速で最後まで仕上げる
+  const speedOf = (self) => gsap.utils.clamp(1, 2.5, Math.abs(self.getVelocity()) / 1500);
+  const open = (rate) => {
+    opened = true;
+    gsap.to(circles, { scale: 1, duration: .4 / rate, ease: 'power3.out', overwrite: 'auto' });
+    openTl.timeScale(rate).play();
+  };
+  const close = (rate) => {
+    opened = false;
+    openTl.timeScale(rate).reverse();
+  };
+  ScrollTrigger.create({
+    trigger: frame, start: 'top top', end: '+=140%',
+    pin: true, pinSpacing: true, anticipatePin: 1,
+    onUpdate: (self) => {
+      const p = self.progress;
+      if (!opened) scaleTo(1.8 - .8 * Math.min(1, p / .32));
+      if (p >= .4 && !opened) open(speedOf(self));
+      else if (p < .4 && opened) close(Math.max(1.6, speedOf(self)));
+    },
+    onLeave: () => {
+      if (!opened) open(4);
+      else if (openTl.progress() < 1) openTl.timeScale(4).play();
+    },
+    onLeaveBack: () => {
+      if (opened) close(4);
+      else if (openTl.progress() > 0) openTl.timeScale(4).reverse();
+    },
+    onRefresh: () => { if (!opened) placeCenter(); },
+  });
+
+  // リングの WebGL は、近づいてから読み込む（読めなければ CSS の円のまま動く）
+  const canvas = $('.pl-gl', inner);
+  if (!canvas) return;
+  ScrollTrigger.create({
+    trigger: frame, start: 'top 250%', once: true,
+    onEnter: () => loadScript('assets/js/support-gl.js')
+      .then(() => window.initSupportGL(canvas, inner, circles, state))
+      .then((gl) => { if (gl) inner.classList.add('is-gl'); })
+      .catch((e) => console.error('[support-gl]', e)),
+  });
+});
+
+// ---------------------------------------------------------
 // WebGL（ヒーロー）
 // ---------------------------------------------------------
 // three.js は重いので、ほかの処理を止めないよう後から読み込む

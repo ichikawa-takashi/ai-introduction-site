@@ -401,7 +401,7 @@
 
     <!-- タグが落ちて積もる（幅 100vw・高さ 72vh） -->
     <div id="playground" class="playground relative ml-[-1.25rem] mt-10 w-[calc(100%+2.5rem)] overflow-hidden border-b border-t border-line md:ml-[-2rem] md:w-[calc(100%+4rem)]" style="height:72vh;height:72svh;min-height:460px" data-cursor-label="Drag">
-      <p class="pointer-events-none absolute left-5 top-4 text-xs text-fgsub md:left-6 md:top-5">ドラッグで投げられます</p>
+      <p class="pointer-events-none absolute left-5 top-4 text-sm text-fgsub md:left-6 md:top-5">ドラッグで投げられます</p>
     </div>
 
     <div class="mt-16 border-t border-line" id="moreGrid">
@@ -427,6 +427,7 @@
     </div>
 
     <!-- Support：枠 20px／左右2分割（白・黒）／円 460px・線 16px／円の中 28px 太字／中央の説明は 20px に色の帯 -->
+    <!-- 動き：重なった円が弾んで左右に分かれる。円は WebGL の立体のリング（support-gl.js） -->
     <div class="pl-frame mt-14">
       <div class="pl-inner">
         <article class="pl-half pl-light">
@@ -453,6 +454,7 @@
             <li>社内でAIを使いこなせる人を育てる</li>
           </ul>
         </article>
+        <canvas class="pl-gl" aria-hidden="true"></canvas>
         <p class="pl-center"><span>ご要望・ご予算に応じて</span><span>ベストな形をご提案しますので、</span><span>まずはお話をお聞かせください。</span></p>
       </div>
     </div>
