@@ -6,7 +6,7 @@
 //   - マウス：追従 1 秒 expo.out、傾き .12（ヒーローの .1 を少し強めに）
 // =========================================================
 (() => {
-const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 const ACCENT = 0xFF5A1F;
 
 window.initSupportGL = async function initSupportGL(canvas, inner, circles, state) {
@@ -134,11 +134,18 @@ window.initSupportGL = async function initSupportGL(canvas, inner, circles, stat
 
   function start() { if (!running) { running = true; last = 0; raf = requestAnimationFrame(tick); } }
   function stop() { running = false; cancelAnimationFrame(raf); }
-  ScrollTrigger.create({ trigger: inner, start: 'top bottom', end: 'bottom top', onToggle: (self) => (self.isActive ? start() : stop()) });
-  if (ScrollTrigger.isInViewport(inner)) start();
+  // 画面に入っている間だけ描く。inner は main.js で固定（pin）される枠の内側にあり、
+  // ScrollTrigger で判定すると終わりの位置が固定の長さだけ手前になる（速くスクロールすると分かれる途中のコマで止まる）。
+  // そのため、実際の表示位置で判定する IntersectionObserver を使う
+  let inView = ScrollTrigger.isInViewport(inner);
+  new IntersectionObserver(([en]) => {
+    inView = en.isIntersecting;
+    if (inView && !document.hidden) start(); else stop();
+  }).observe(inner);
+  if (inView) start();
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stop();
-    else if (ScrollTrigger.isInViewport(inner)) start();
+    else if (inView) start();
   });
   return { start, stop };
 };

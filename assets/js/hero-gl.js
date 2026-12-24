@@ -6,7 +6,7 @@
 //   - マウス：追従 1 秒 expo.out、傾き 行き .05〜.1 / 戻り -.1
 // =========================================================
 (() => {
-const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 
 // 色はサイトのカラートークンから
 const COL = { accent: 0xFF5A1F, deep: 0xE0400A, navy: 0x1F2D5C, cream: 0xF2EDE3, ink: 0x23262E };
